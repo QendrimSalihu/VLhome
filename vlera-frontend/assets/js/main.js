@@ -1,4 +1,4 @@
-const HOSTNAME = window.location.hostname || "";
+﻿const HOSTNAME = window.location.hostname || "";
 const LOCAL_HOSTS = ["", "localhost", "127.0.0.1"];
 const IS_FILE_PROTOCOL = window.location.protocol === "file:";
 const IS_PRIVATE_IP = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(HOSTNAME);
@@ -299,8 +299,8 @@ function ratingStarsMarkup(value) {
   const widthPct = (safe / 5) * 100;
   return `
     <span class="stars-rail" aria-hidden="true">
-      <span class="stars-base">★★★★★</span>
-      <span class="stars-fill" style="width:${widthPct.toFixed(1)}%">★★★★★</span>
+      <span class="stars-base">â˜…â˜…â˜…â˜…â˜…</span>
+      <span class="stars-fill" style="width:${widthPct.toFixed(1)}%">â˜…â˜…â˜…â˜…â˜…</span>
     </span>
   `;
 }
@@ -374,11 +374,11 @@ function ensureHeaderTrackShortcut() {
     link.className = "header-track-shortcut";
     link.href = "track-order.html";
     link.setAttribute("aria-label", "Porosia Ime");
-    link.innerHTML = `<span class="track-shortcut-icon">📦</span><span class="track-shortcut-text">Porosia Ime</span>`;
+    link.innerHTML = `<span class="track-shortcut-icon">ðŸ“¦</span><span class="track-shortcut-text">Porosia Ime</span>`;
     actions.prepend(link);
   } else {
     link.setAttribute("href", "track-order.html");
-    link.innerHTML = `<span class="track-shortcut-icon">📦</span><span class="track-shortcut-text">Porosia Ime</span>`;
+    link.innerHTML = `<span class="track-shortcut-icon">ðŸ“¦</span><span class="track-shortcut-text">Porosia Ime</span>`;
   }
 }
 
@@ -503,7 +503,7 @@ function applyI18n() {
   setText(".header .nav a[href='categories.html']", t("nav_categories"));
   setText(".header .nav a[href='about.html']", t("nav_about"));
   setText(".header .nav a[href='contact.html']", t("nav_contact"));
-  setText("#i18n-nav-track", mk ? "📦 Porosia Ime" : "📦 Porosia Ime");
+  setText("#i18n-nav-track", mk ? "ðŸ“¦ Porosia Ime" : "ðŸ“¦ Porosia Ime");
   document.querySelectorAll("form[data-search-form] input[name='q']").forEach((el) => el.setAttribute("placeholder", t("search_placeholder")));
   setAttr(".header .cart-btn", "aria-label", t("nav_cart"));
   document.querySelectorAll(".lang-sq").forEach((el) => (el.style.display = getLang() === "sq" ? "" : "none"));
@@ -544,8 +544,8 @@ function applyI18n() {
     setText("#checkout-trust-free", mk ? ("Besplatna posta nad " + freeShippingThreshold() + " " + EURO_SYMBOL) : ("Poste falas mbi " + freeShippingThreshold() + " " + EURO_SYMBOL));
   }
   if (page === "track-order.html") {
-    setText(".topbar", mk ? "📦 Porosia Ime" : "📦 Porosia Ime");
-    setText(".page-head h1", mk ? "📦 Porosia Ime" : "📦 Porosia Ime");
+    setText(".topbar", mk ? "ðŸ“¦ Porosia Ime" : "ðŸ“¦ Porosia Ime");
+    setText(".page-head h1", mk ? "ðŸ“¦ Porosia Ime" : "ðŸ“¦ Porosia Ime");
     setText("#track-order-lead", mk ? "Vnesi go kodot na narackata za status." : "Shkruaj kodin e porosise per te pare statusin.");
     setAttr("#track-order-form [name='trackingCode']", "placeholder", mk ? "Kod na tvojata naracka" : "Kodi i porosise tende");
     setText("#track-order-submit", mk ? "Prikazi status" : "Shiko Statusin");
@@ -1286,11 +1286,11 @@ function bootCartDrawer() {
   if (isAdminPage() || document.querySelector("#vlera-cart-drawer")) return;
   document.body.insertAdjacentHTML("beforeend", `
     <div id="vlera-cart-drawer" class="cart-drawer-root" hidden>
-      <button type="button" class="cart-drawer-backdrop" data-cart-drawer-close aria-label="Mbyll shportën"></button>
+      <button type="button" class="cart-drawer-backdrop" data-cart-drawer-close aria-label="Mbyll shportÃ«n"></button>
       <aside class="cart-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
         <div class="cart-drawer-head">
           <div><span class="cart-drawer-eyebrow">VLERA LUXURY HOME</span><h2 id="cart-drawer-title">Shporta ime</h2><p id="cart-drawer-count">0 produkte</p></div>
-          <button type="button" class="cart-drawer-close" data-cart-drawer-close aria-label="Mbyll shportën">&times;</button>
+          <button type="button" class="cart-drawer-close" data-cart-drawer-close aria-label="Mbyll shportÃ«n">&times;</button>
         </div>
         <div id="cart-drawer-items" class="cart-drawer-items"></div>
         <div id="cart-drawer-footer" class="cart-drawer-footer"></div>
@@ -1381,22 +1381,22 @@ function renderCartDrawer() {
             <div class="cart-drawer-item-title"><h3>${title}</h3><button type="button" class="cart-drawer-remove" data-cart-drawer-action="remove" data-id="${id}" aria-label="Hiq ${title} nga shporta">&times;</button></div>
             <strong class="cart-drawer-price">${money(item.price)}</strong>
             <div class="cart-drawer-item-bottom">
-              <div class="cart-drawer-qty" aria-label="Sasia për ${title}">
-                <button type="button" data-cart-drawer-action="minus" data-id="${id}" aria-label="Ule sasinë e ${title}" ${qty <= 1 ? "disabled" : ""}>&minus;</button>
+              <div class="cart-drawer-qty" aria-label="Sasia pÃ«r ${title}">
+                <button type="button" data-cart-drawer-action="minus" data-id="${id}" aria-label="Ule sasinÃ« e ${title}" ${qty <= 1 ? "disabled" : ""}>&minus;</button>
                 <span>${qty}</span>
-                <button type="button" data-cart-drawer-action="plus" data-id="${id}" aria-label="Rrite sasinë e ${title}" ${maxed ? "disabled" : ""}>+</button>
+                <button type="button" data-cart-drawer-action="plus" data-id="${id}" aria-label="Rrite sasinÃ« e ${title}" ${maxed ? "disabled" : ""}>+</button>
               </div>
               <span class="cart-drawer-line-total">${money(Number(item.price || 0) * qty)}</span>
             </div>
-            <label class="cart-drawer-select"><input type="checkbox" data-cart-drawer-select data-id="${id}" ${item.selected !== false ? "checked" : ""}> Përfshi në porosi</label>
+            <label class="cart-drawer-select"><input type="checkbox" data-cart-drawer-select data-id="${id}" ${item.selected !== false ? "checked" : ""}> PÃ«rfshi nÃ« porosi</label>
           </div>
         </article>`;
       }).join("")
-    : `<div class="cart-drawer-empty"><span aria-hidden="true">🛒</span><h3>Shporta është bosh</h3><p>Zgjidh produktet që të pëlqejnë dhe ato do të shfaqen këtu.</p><a class="cart-drawer-shop-link" href="shop.html">Shiko produktet</a></div>`;
+    : `<div class="cart-drawer-empty"><span aria-hidden="true">ðŸ›’</span><h3>Shporta Ã«shtÃ« bosh</h3><p>Zgjidh produktet qÃ« tÃ« pÃ«lqejnÃ« dhe ato do tÃ« shfaqen kÃ«tu.</p><a class="cart-drawer-shop-link" href="shop.html">Shiko produktet</a></div>`;
   root.querySelector("#cart-drawer-footer").innerHTML = cart.length
-    ? `<div class="cart-drawer-subtotal"><span>Nëntotali</span><strong>${money(subtotal)}</strong></div>
-       <p>Dërgesa llogaritet gjatë plotësimit të porosisë.</p>
-       <a class="cart-drawer-checkout ${selected.length ? "" : "is-disabled"}" href="checkout.html" ${selected.length ? "" : 'aria-disabled="true" tabindex="-1"'}>Vazhdo me porosinë</a>
+    ? `<div class="cart-drawer-subtotal"><span>NÃ«ntotali</span><strong>${money(subtotal)}</strong></div>
+       <p>DÃ«rgesa llogaritet gjatÃ« plotÃ«simit tÃ« porosisÃ«.</p>
+       <a class="cart-drawer-checkout ${selected.length ? "" : "is-disabled"}" href="checkout.html" ${selected.length ? "" : 'aria-disabled="true" tabindex="-1"'}>Vazhdo me porosinÃ«</a>
        <button type="button" class="cart-drawer-continue" data-cart-drawer-close>Vazhdo blerjen</button>`
     : `<button type="button" class="cart-drawer-continue" data-cart-drawer-close>Vazhdo blerjen</button>`;
 }
@@ -1469,6 +1469,52 @@ function categoryCard(category) {
   `;
 }
 
+// Card photo: resized WebP (360/720 px) from the backend instead of the full upload; falls back to the original, then the placeholder.
+function productCardImage(path) {
+  const original = toImageUrl(path);
+  if (!original) return { src: PLACEHOLDER_PRODUCT, srcset: "", fallback: "" };
+  const prefix = `${UPLOADS_ORIGIN}/uploads/`;
+  const file = original.startsWith(prefix) ? original.slice(prefix.length) : "";
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,180}.(webp|jpe?g|png)$/i.test(file)) return { src: original, srcset: "", fallback: "" };
+  const small = `${UPLOADS_ORIGIN}/media/360/${file}`;
+  return { src: small, srcset: `${small} 360w, ${UPLOADS_ORIGIN}/media/720/${file} 720w`, fallback: original };
+}
+
+function productImageFallback(img) {
+  const original = img.getAttribute("data-fallback");
+  if (original) {
+    img.removeAttribute("data-fallback");
+    img.removeAttribute("srcset");
+    img.src = original;
+    return;
+  }
+  img.onerror = null;
+  img.src = PLACEHOLDER_PRODUCT;
+}
+
+// Product grids: when more products load while scrolling, only the new cards are added.
+// Rebuilding the whole grid each time re-created every card and re-downloaded/re-decoded every photo (the scroll lag).
+function renderProductGrid(wrap, items, emptyHtml) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) {
+    wrap.innerHTML = emptyHtml;
+    delete wrap.dataset.gridIds;
+    return;
+  }
+  const ids = list.map((p) => String(Number(p?.id) || 0));
+  const previous = wrap.dataset.gridIds ? wrap.dataset.gridIds.split(",") : null;
+  const lang = getLang();
+  const canAppend = previous
+    && wrap.dataset.gridLang === lang
+    && previous.length < ids.length
+    && wrap.querySelectorAll(":scope > .product-card").length === previous.length
+    && previous.every((id, i) => id === ids[i]);
+  if (canAppend) wrap.insertAdjacentHTML("beforeend", list.slice(previous.length).map(productCard).join(""));
+  else wrap.innerHTML = list.map(productCard).join("");
+  wrap.dataset.gridIds = ids.join(",");
+  wrap.dataset.gridLang = lang;
+}
+
 function productCard(product) {
   const productId = Number(product?.id) || 0;
   const isMk = getLang() === "mk";
@@ -1493,7 +1539,11 @@ function productCard(product) {
   const safeBenefit = escapeHtml(benefitText);
   const disabledAttr = isInStock ? "" : "disabled";
   const safeTitle = escapeHtml(product?.title || "");
-  const safeImage = escapeHtml(toImageUrl(product?.image_path) || PLACEHOLDER_PRODUCT);
+  const cardImage = productCardImage(product?.image_path);
+  const safeImage = escapeHtml(cardImage.src);
+  const imageExtra = cardImage.srcset
+    ? ` srcset="${escapeHtml(cardImage.srcset)}" sizes="(max-width: 760px) 50vw, (max-width: 1200px) 33vw, 300px" data-fallback="${escapeHtml(cardImage.fallback)}"`
+    : "";
   const safeProductFallback = escapeHtml(PLACEHOLDER_PRODUCT);
   const safePrice = escapeHtml(String(price));
   const safeStockQty = escapeHtml(String(stockQty));
@@ -1510,7 +1560,7 @@ function productCard(product) {
     <article class="product-card">
       <div class="product-media">
         <a class="product-media-link" href="product.html?id=${productId}">
-          <img src="${safeImage}" alt="${safeTitle}" loading="lazy" decoding="async" width="900" height="900" onerror="this.onerror=null;this.src='${safeProductFallback}'">
+          <img src="${safeImage}"${imageExtra} alt="${safeTitle}" loading="lazy" decoding="async" width="900" height="900" onerror="productImageFallback(this)">
         </a>
         ${mediaBadges}
       </div>
@@ -1522,7 +1572,7 @@ function productCard(product) {
           <span class="trust-pill">${escapeHtml(trustPremium)}</span>
           <span class="trust-pill">${escapeHtml(trustCod)}</span>
         </div>
-        <div class="product-trust-note">${escapeHtml(`${trustDelivery} • ${trustCheck}`)}</div>
+        <div class="product-trust-note">${escapeHtml(`${trustDelivery} â€¢ ${trustCheck}`)}</div>
         <div class="price product-price"><span class="price-current">${money(price)}</span>${old}${badge}</div>
         <div class="product-actions">
           <button class="wish-btn ${isWish(productId) ? "active" : ""}" data-wish data-id="${productId}" aria-label="Wishlist">${isWish(productId) ? "&#9829;" : "&#9825;"}</button>
@@ -1907,7 +1957,7 @@ function renderHomeProducts() {
   if (!wrap) return;
   const list = [...state.homeProducts];
   const visible = list.length;
-  wrap.innerHTML = visible ? list.map(productCard).join("") : `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_products_admin")}</p></div>`;
+  renderProductGrid(wrap, list, `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_products_admin")}</p></div>`);
   syncAutoProductPagination("home-products");
   bindAddButtons();
   bindWishButtons();
@@ -1918,7 +1968,7 @@ function renderHomeBestSellers() {
   if (!wrap) return;
   const list = [...state.bestProducts];
   const visible = list.length;
-  wrap.innerHTML = visible ? list.map(productCard).join("") : `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_products")}</p></div>`;
+  renderProductGrid(wrap, list, `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_products")}</p></div>`);
   const btn = document.querySelector("#home-bestsellers-more");
   if (btn) {
     const remain = Math.max(0, Number(state.bestPagination.total || 0) - visible);
@@ -1940,7 +1990,7 @@ function renderHomeNewArrivals() {
   if (!wrap) return;
   const list = [...state.newProducts];
   const visible = list.length;
-  wrap.innerHTML = visible ? list.map(productCard).join("") : `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_products")}</p></div>`;
+  renderProductGrid(wrap, list, `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_products")}</p></div>`);
   const btn = document.querySelector("#home-newarrivals-more");
   if (btn) {
     const remain = Math.max(0, Number(state.newPagination.total || 0) - visible);
@@ -2024,9 +2074,7 @@ function renderShopProducts() {
   const wrap = document.querySelector("#shop-products");
   if (!wrap) return;
   const items = [...state.shopProducts];
-  wrap.innerHTML = items.length
-    ? items.map(productCard).join("")
-    : `<div class="panel"><p class="lead" style="text-align:left;margin:0">${getLang() === "mk" ? "Ne e pronajden nitu eden proizvod." : "Nuk u gjet asnje produkt."}</p></div>`;
+  renderProductGrid(wrap, items, `<div class="panel"><p class="lead" style="text-align:left;margin:0">${getLang() === "mk" ? "Ne e pronajden nitu eden proizvod." : "Nuk u gjet asnje produkt."}</p></div>`);
   syncAutoProductPagination("shop-products");
   bindAddButtons();
   bindWishButtons();
@@ -2036,9 +2084,7 @@ function renderOffersProducts() {
   const wrap = document.querySelector("#offers-products");
   if (!wrap) return;
   const items = [...state.offersProducts];
-  wrap.innerHTML = items.length
-    ? items.map(productCard).join("")
-    : `<div class="panel"><p class="lead" style="text-align:left;margin:0">${getLang() === "mk" ? "Nema aktivni popusti." : "Nuk ka oferta aktive momentalisht."}</p></div>`;
+  renderProductGrid(wrap, items, `<div class="panel"><p class="lead" style="text-align:left;margin:0">${getLang() === "mk" ? "Nema aktivni popusti." : "Nuk ka oferta aktive momentalisht."}</p></div>`);
   syncAutoProductPagination("offers-products");
   bindAddButtons();
   bindWishButtons();
@@ -2227,7 +2273,7 @@ function renderSearchResults() {
   const q = (new URLSearchParams(window.location.search).get("q") || "").toLowerCase().trim();
   label.textContent = q ? `${t("search_results_for")}: "${q}"` : t("search_prompt");
   const items = [...state.searchProducts];
-  grid.innerHTML = items.length ? items.map(productCard).join("") : `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("no_search_results")}</p></div>`;
+  renderProductGrid(grid, items, `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("no_search_results")}</p></div>`);
   bindAddButtons();
   bindWishButtons();
 }
@@ -2236,7 +2282,7 @@ function renderWishlistPage() {
   const wrap = document.querySelector("#wishlist-grid");
   if (!wrap) return;
   const items = [...state.wishlistProducts];
-  wrap.innerHTML = items.length ? items.map(productCard).join("") : `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_wishlist")}</p></div>`;
+  renderProductGrid(wrap, items, `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_wishlist")}</p></div>`);
   bindAddButtons();
   bindWishButtons();
 }
@@ -2646,12 +2692,12 @@ async function loadAdminAnalytics() {
       if (element) element.textContent = number(value);
     }
     const pageNames = {
-      "index.html": "Kryefaqja", "shop.html": "Dyqani", "categories.html": "Kategoritë",
+      "index.html": "Kryefaqja", "shop.html": "Dyqani", "categories.html": "KategoritÃ«",
       "contact.html": "Kontakt", "about.html": "Rreth nesh", "offers.html": "Ofertat",
-      "cart.html": "Shporta", "checkout.html": "Plotësimi i porosisë",
-      "product.html": "Produkti", "wishlist.html": "Lista e dëshirave",
-      "search.html": "Kërkimi", "track-order.html": "Statusi i porosisë",
-      "order-success.html": "Konfirmimi i porosisë", "404.html": "Faqja nuk u gjet"
+      "cart.html": "Shporta", "checkout.html": "PlotÃ«simi i porosisÃ«",
+      "product.html": "Produkti", "wishlist.html": "Lista e dÃ«shirave",
+      "search.html": "KÃ«rkimi", "track-order.html": "Statusi i porosisÃ«",
+      "order-success.html": "Konfirmimi i porosisÃ«", "404.html": "Faqja nuk u gjet"
     };
     const pages = Array.isArray(data?.pages) ? data.pages : [];
     document.querySelector("#analytics-pages-body").innerHTML = pages.length
@@ -2659,10 +2705,10 @@ async function loadAdminAnalytics() {
           const file = String(item.page_path || "").replace(/^\//, "");
           return `<tr><td>${escapeHtml(pageNames[file] || file)}</td><td>${number(item.views)}</td></tr>`;
         }).join("")
-      : `<tr><td colspan="2">Ende nuk ka vizita të regjistruara.</td></tr>`;
+      : `<tr><td colspan="2">Ende nuk ka vizita tÃ« regjistruara.</td></tr>`;
   } catch (error) {
     console.error("Analytics unavailable:", error);
-    document.querySelector("#analytics-pages-body").innerHTML = `<tr><td colspan="2">Statistikat nuk janë të disponueshme për momentin.</td></tr>`;
+    document.querySelector("#analytics-pages-body").innerHTML = `<tr><td colspan="2">Statistikat nuk janÃ« tÃ« disponueshme pÃ«r momentin.</td></tr>`;
   }
 }
 
@@ -2818,9 +2864,7 @@ function renderProductRelated() {
   const wrap = document.querySelector("#product-related");
   if (!wrap) return;
   const list = [...state.relatedProducts];
-  wrap.innerHTML = list.length
-    ? list.map(productCard).join("")
-    : `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_products")}</p></div>`;
+  renderProductGrid(wrap, list, `<div class="panel"><p class="lead" style="text-align:left;margin:0">${t("empty_products")}</p></div>`);
   bindAddButtons();
   bindWishButtons();
 }
@@ -2993,7 +3037,7 @@ function initMobileHamburgerMenu() {
       .map((a) => {
         const href = a.getAttribute("href") || "#";
         const isTrack = href.toLowerCase().includes("track-order.html");
-        const label = isTrack ? "📦 Porosia Ime" : (a.textContent || "");
+        const label = isTrack ? "ðŸ“¦ Porosia Ime" : (a.textContent || "");
         return `<a class="mobile-nav-link" href="${href}">${label}</a>`;
       })
       .join("");
@@ -3006,7 +3050,7 @@ function initMobileHamburgerMenu() {
       <div class="mobile-nav-section-label">${mk ? "Informacii" : "Informacione"}</div>
       <a class="mobile-nav-link mobile-nav-link-feature" href="index.html#shipping-rates">
         <span class="mobile-nav-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg></span>
-        <span>${mk ? "Ceni za dostava" : "Tarifat e dërgesës"}</span><span class="mobile-nav-link-arrow" aria-hidden="true">&rsaquo;</span>
+        <span>${mk ? "Ceni za dostava" : "Tarifat e dÃ«rgesÃ«s"}</span><span class="mobile-nav-link-arrow" aria-hidden="true">&rsaquo;</span>
       </a>
       <a class="mobile-nav-link mobile-nav-link-feature" href="index.html#store-location">
         <span class="mobile-nav-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
@@ -4395,14 +4439,14 @@ async function restoreProductPages(saved) {
         if (state[paginationKey].page <= previousPage) break;
       }
     } catch (error) {
-      console.error("Nuk u rikthyen të gjitha produktet pas rifreskimit:", error);
+      console.error("Nuk u rikthyen tÃ« gjitha produktet pas rifreskimit:", error);
     }
   }
 }
 
 /* ===================================================================
    Welcome banner: centred announcement shown for a few seconds on landing.
-   Configured in Admin > Settings > "Baneri i mirëseardhjes" (app_settings welcome_banner_*).
+   Configured in Admin > Settings > "Baneri i mirÃ«seardhjes" (app_settings welcome_banner_*).
    =================================================================== */
 const WELCOME_BANNER_SEEN_KEY = "vlera_welcome_banner_seen";
 const WELCOME_BANNER_SKIP_PAGES = new Set(["admin", "checkout", "order-success", "404"]);
@@ -4484,7 +4528,7 @@ function showWelcomeBanner(cfg, { preview = false } = {}) {
         <p class="wb-text" id="wb-text" hidden></p>
         <div class="wb-actions">
           <a class="wb-cta" hidden></a>
-          <button type="button" class="wb-later">Më vonë</button>
+          <button type="button" class="wb-later">MÃ« vonÃ«</button>
         </div>
       </div>
       <div class="wb-progress" aria-hidden="true"><span></span></div>
@@ -4619,7 +4663,7 @@ function bootWelcomeBanner() {
   }
 }
 
-/* ---- Admin: Settings > Baneri i mirëseardhjes ---- */
+/* ---- Admin: Settings > Baneri i mirÃ«seardhjes ---- */
 function readWelcomeBannerForm(form) {
   const v = (name) => form.querySelector(`[name='${name}']`);
   return {
@@ -4671,7 +4715,7 @@ async function renderWelcomeBannerStats() {
       <div><strong>${views}</strong><span>shfaqje</span></div>
       <div><strong>${clicks}</strong><span>klikime</span></div>
       <div><strong>${ctr}%</strong><span>CTR</span></div>
-      <small>30 ditët e fundit</small>`;
+      <small>30 ditÃ«t e fundit</small>`;
   } catch {
     box.textContent = "";
   }
@@ -4697,7 +4741,7 @@ function bootAdminWelcomeBanner() {
     const file = fileInput.files?.[0];
     const removeImage = form.querySelector("[name='removeImage']").checked;
     const cfg = welcomeBannerConfig({ ...draft, welcome_banner_image: removeImage ? "" : state.settings.welcome_banner_image });
-    if (!cfg.title) return alert("Shkruaj një titull për banerin.");
+    if (!cfg.title) return alert("Shkruaj njÃ« titull pÃ«r banerin.");
     if (file) cfg.image = URL.createObjectURL(file);
     showWelcomeBanner(cfg, { preview: true });
   });
@@ -4705,9 +4749,9 @@ function bootAdminWelcomeBanner() {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const payload = readWelcomeBannerForm(form);
-    if (payload.welcome_banner_enabled === "1" && !payload.welcome_banner_title) return alert("Baneri aktiv ka nevojë për titull.");
+    if (payload.welcome_banner_enabled === "1" && !payload.welcome_banner_title) return alert("Baneri aktiv ka nevojÃ« pÃ«r titull.");
     if (payload.welcome_banner_cta_label && !safeBannerLink(payload.welcome_banner_cta_url)) {
-      return alert("Linku i butonit duhet të jetë p.sh. offers.html ose https://...");
+      return alert("Linku i butonit duhet tÃ« jetÃ« p.sh. offers.html ose https://...");
     }
     const button = form.querySelector("button[type='submit']");
     button.disabled = true;
@@ -4717,7 +4761,7 @@ function bootAdminWelcomeBanner() {
       else if (form.querySelector("[name='removeImage']").checked) payload.welcome_banner_image = "";
       state.settings = { ...state.settings, ...(await api("/settings", { method: "PUT", body: JSON.stringify(payload) })) };
       renderAdminWelcomeBanner();
-      alert(payload.welcome_banner_enabled === "1" ? "Baneri u ruajt dhe është aktiv." : "Baneri u ruajt (joaktiv).");
+      alert(payload.welcome_banner_enabled === "1" ? "Baneri u ruajt dhe Ã«shtÃ« aktiv." : "Baneri u ruajt (joaktiv).");
     } catch (error) {
       alert(error.message || "Baneri nuk u ruajt.");
     } finally {

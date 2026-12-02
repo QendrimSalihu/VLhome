@@ -18,6 +18,7 @@ import siteAnalyticsRoutes from "./routes/siteAnalyticsRoutes.js";
 import whatsappMessageRoutes from "./routes/whatsappMessageRoutes.js";
 import settingRoutes from "./routes/settingRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import mediaRoutes from "./routes/mediaRoutes.js";
 import { orderController } from "./controllers/orderController.js";
 import { asyncHandler } from "./middleware/asyncHandler.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
@@ -106,6 +107,9 @@ app.use(
     }
   })
 );
+
+// Resized WebP variants of uploads for product grids (falls back to /uploads/<file>).
+app.use("/media", mediaRoutes);
 
 app.use("/api/health", healthRoutes);
 app.get("/api/order-tracking", trackingRateLimit, asyncHandler(orderController.trackPublic));
