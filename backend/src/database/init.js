@@ -190,7 +190,12 @@ export async function initDatabase() {
   await db.run("UPDATE orders SET status = 'E Dorezuar' WHERE status = 'Delivered'");
   await db.run("UPDATE orders SET status = 'E Anuluar' WHERE status = 'Cancelled'");
 
+  // Default rows are seeded ONLY into an empty table (fresh database). Seeding on every
+  // startup with INSERT OR IGNORE re-created categories/zones the admin had deleted.
+  const isTableEmpty = async (table) => (await db.get(`SELECT COUNT(*) AS n FROM ${table}`)).n === 0;
+
   const defaultCategories = ["Seta darke", "Gota", "Filxhana", "Gota caji", "Seta mengjesi", "Dekore", "Gricka", "Pjata"];
+  const seedCategories = await isTableEmpty("categories");
   for (const [idx, name] of defaultCategories.entries()) {
     const slug = name
       .toLowerCase()
@@ -198,7 +203,9 @@ export async function initDatabase() {
       .replace(/[^\w\s-]/g, "")
       .trim()
       .replace(/\s+/g, "-");
-    await db.run("INSERT OR IGNORE INTO categories (name, description, image_path) VALUES (?, '', '')", [name]);
+    if (seedCategories) {
+      await db.run("INSERT OR IGNORE INTO categories (name, description, image_path) VALUES (?, '', '')", [name]);
+    }
     await db.run("UPDATE categories SET slug = COALESCE(NULLIF(slug, ''), ?), sort_order = CASE WHEN sort_order = 0 THEN ? ELSE sort_order END WHERE name = ?", [
       slug,
       idx + 1,
@@ -211,7 +218,8 @@ export async function initDatabase() {
     { name: "Kosove", slug: "kosove", fee: 5.5, currency_symbol: "EUR", sort_order: 2 },
     { name: "Shqiperi", slug: "shqiperi", fee: 8, currency_symbol: "EUR", sort_order: 3 }
   ];
-  for (const zone of defaultZones) {
+  const seedZones = await isTableEmpty("delivery_zones");
+  for (const zone of seedZones ? defaultZones : []) {
     await db.run(
       `INSERT OR IGNORE INTO delivery_zones (name, slug, fee, currency_symbol, is_active, sort_order)
        VALUES (?, ?, ?, ?, 1, ?)`,
