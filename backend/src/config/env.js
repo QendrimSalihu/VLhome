@@ -16,6 +16,19 @@ function readEnv(name, { fallback = "", requiredInProduction = false } = {}) {
   return fallback;
 }
 
+function requireSecret(name, { minLength = 1 } = {}) {
+  const value = readEnv(name);
+  if (!value) {
+    throw new Error(
+      `Missing required environment variable: ${name}. Set it in backend/.env (local) or the Render dashboard (production).`
+    );
+  }
+  if (value.length < minLength) {
+    throw new Error(`Environment variable ${name} must be at least ${minLength} characters long.`);
+  }
+  return value;
+}
+
 export const env = {
   nodeEnv,
   isProduction,
@@ -26,18 +39,11 @@ export const env = {
     requiredInProduction: false
   }),
   uploadsPath: readEnv("UPLOADS_PATH", { fallback: isProduction ? "/var/data/uploads" : "./uploads" }),
-  adminEmail: readEnv("ADMIN_EMAIL", {
-    fallback: "qendrim.salihu.tr@gmail.com",
-    requiredInProduction: false
-  }),
-  adminPassword: readEnv("ADMIN_PASSWORD", {
-    fallback: "qendraternoc1",
-    requiredInProduction: false
-  }),
-  adminTokenSecret: readEnv("ADMIN_TOKEN_SECRET", {
-    fallback: "dev-only-secret-change-me",
-    requiredInProduction: false
-  }),
+  // Admin credentials have NO built-in fallback: they must come from the environment
+  // (Render dashboard in production, backend/.env locally).
+  adminEmail: requireSecret("ADMIN_EMAIL"),
+  adminPassword: requireSecret("ADMIN_PASSWORD", { minLength: 12 }),
+  adminTokenSecret: requireSecret("ADMIN_TOKEN_SECRET", { minLength: 32 }),
   adminCookieName: readEnv("ADMIN_COOKIE_NAME", {
     fallback: "vlera_admin_session",
     requiredInProduction: false

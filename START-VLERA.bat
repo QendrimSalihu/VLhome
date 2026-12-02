@@ -63,9 +63,7 @@ echo - Website: %FRONTEND_URL%
 echo - Admin:   %ADMIN_URL%
 echo - API:     %BACKEND_HEALTH%
 echo.
-echo Nese admin kerkon login, perdor:
-echo - Email: qendrim.salihu.tr@gmail.com
-echo - Password: qendraternoc1
+echo Nese admin kerkon login, perdor ADMIN_EMAIL / ADMIN_PASSWORD nga backend\.env
 echo.
 echo Per ndalim perdor STOP-VLERA.bat
 pause

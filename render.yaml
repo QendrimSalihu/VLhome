@@ -16,12 +16,13 @@ services:
         value: /var/data/uploads
       - key: FRONTEND_ORIGIN
         value: "https://www.vlerahome.com,https://vlerahome.com"
+      # Secrets are set in the Render dashboard, never committed.
       - key: ADMIN_EMAIL
-        value: admin@vlera.com
+        sync: false
       - key: ADMIN_PASSWORD
-        value: vlera123
+        sync: false
       - key: ADMIN_TOKEN_SECRET
-        value: vlera-secure-change-this-in-render
+        sync: false
       - key: ADMIN_TOKEN_TTL_HOURS
         value: "24"
     disk:
