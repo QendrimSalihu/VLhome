@@ -1,4 +1,4 @@
-﻿const HOSTNAME = window.location.hostname || "";
+const HOSTNAME = window.location.hostname || "";
 const LOCAL_HOSTS = ["", "localhost", "127.0.0.1"];
 const IS_FILE_PROTOCOL = window.location.protocol === "file:";
 const IS_PRIVATE_IP = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(HOSTNAME);
@@ -299,8 +299,8 @@ function ratingStarsMarkup(value) {
   const widthPct = (safe / 5) * 100;
   return `
     <span class="stars-rail" aria-hidden="true">
-      <span class="stars-base">â˜…â˜…â˜…â˜…â˜…</span>
-      <span class="stars-fill" style="width:${widthPct.toFixed(1)}%">â˜…â˜…â˜…â˜…â˜…</span>
+      <span class="stars-base">★★★★★</span>
+      <span class="stars-fill" style="width:${widthPct.toFixed(1)}%">★★★★★</span>
     </span>
   `;
 }
@@ -374,11 +374,11 @@ function ensureHeaderTrackShortcut() {
     link.className = "header-track-shortcut";
     link.href = "track-order.html";
     link.setAttribute("aria-label", "Porosia Ime");
-    link.innerHTML = `<span class="track-shortcut-icon">ðŸ“¦</span><span class="track-shortcut-text">Porosia Ime</span>`;
+    link.innerHTML = `<span class="track-shortcut-icon">📦</span><span class="track-shortcut-text">Porosia Ime</span>`;
     actions.prepend(link);
   } else {
     link.setAttribute("href", "track-order.html");
-    link.innerHTML = `<span class="track-shortcut-icon">ðŸ“¦</span><span class="track-shortcut-text">Porosia Ime</span>`;
+    link.innerHTML = `<span class="track-shortcut-icon">📦</span><span class="track-shortcut-text">Porosia Ime</span>`;
   }
 }
 
@@ -503,7 +503,7 @@ function applyI18n() {
   setText(".header .nav a[href='categories.html']", t("nav_categories"));
   setText(".header .nav a[href='about.html']", t("nav_about"));
   setText(".header .nav a[href='contact.html']", t("nav_contact"));
-  setText("#i18n-nav-track", mk ? "ðŸ“¦ Porosia Ime" : "ðŸ“¦ Porosia Ime");
+  setText("#i18n-nav-track", mk ? "📦 Porosia Ime" : "📦 Porosia Ime");
   document.querySelectorAll("form[data-search-form] input[name='q']").forEach((el) => el.setAttribute("placeholder", t("search_placeholder")));
   setAttr(".header .cart-btn", "aria-label", t("nav_cart"));
   document.querySelectorAll(".lang-sq").forEach((el) => (el.style.display = getLang() === "sq" ? "" : "none"));
@@ -544,8 +544,8 @@ function applyI18n() {
     setText("#checkout-trust-free", mk ? ("Besplatna posta nad " + freeShippingThreshold() + " " + EURO_SYMBOL) : ("Poste falas mbi " + freeShippingThreshold() + " " + EURO_SYMBOL));
   }
   if (page === "track-order.html") {
-    setText(".topbar", mk ? "ðŸ“¦ Porosia Ime" : "ðŸ“¦ Porosia Ime");
-    setText(".page-head h1", mk ? "ðŸ“¦ Porosia Ime" : "ðŸ“¦ Porosia Ime");
+    setText(".topbar", mk ? "📦 Porosia Ime" : "📦 Porosia Ime");
+    setText(".page-head h1", mk ? "📦 Porosia Ime" : "📦 Porosia Ime");
     setText("#track-order-lead", mk ? "Vnesi go kodot na narackata za status." : "Shkruaj kodin e porosise per te pare statusin.");
     setAttr("#track-order-form [name='trackingCode']", "placeholder", mk ? "Kod na tvojata naracka" : "Kodi i porosise tende");
     setText("#track-order-submit", mk ? "Prikazi status" : "Shiko Statusin");
@@ -1286,11 +1286,11 @@ function bootCartDrawer() {
   if (isAdminPage() || document.querySelector("#vlera-cart-drawer")) return;
   document.body.insertAdjacentHTML("beforeend", `
     <div id="vlera-cart-drawer" class="cart-drawer-root" hidden>
-      <button type="button" class="cart-drawer-backdrop" data-cart-drawer-close aria-label="Mbyll shportÃ«n"></button>
+      <button type="button" class="cart-drawer-backdrop" data-cart-drawer-close aria-label="Mbyll shportën"></button>
       <aside class="cart-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
         <div class="cart-drawer-head">
           <div><span class="cart-drawer-eyebrow">VLERA LUXURY HOME</span><h2 id="cart-drawer-title">Shporta ime</h2><p id="cart-drawer-count">0 produkte</p></div>
-          <button type="button" class="cart-drawer-close" data-cart-drawer-close aria-label="Mbyll shportÃ«n">&times;</button>
+          <button type="button" class="cart-drawer-close" data-cart-drawer-close aria-label="Mbyll shportën">&times;</button>
         </div>
         <div id="cart-drawer-items" class="cart-drawer-items"></div>
         <div id="cart-drawer-footer" class="cart-drawer-footer"></div>
@@ -1381,22 +1381,22 @@ function renderCartDrawer() {
             <div class="cart-drawer-item-title"><h3>${title}</h3><button type="button" class="cart-drawer-remove" data-cart-drawer-action="remove" data-id="${id}" aria-label="Hiq ${title} nga shporta">&times;</button></div>
             <strong class="cart-drawer-price">${money(item.price)}</strong>
             <div class="cart-drawer-item-bottom">
-              <div class="cart-drawer-qty" aria-label="Sasia pÃ«r ${title}">
-                <button type="button" data-cart-drawer-action="minus" data-id="${id}" aria-label="Ule sasinÃ« e ${title}" ${qty <= 1 ? "disabled" : ""}>&minus;</button>
+              <div class="cart-drawer-qty" aria-label="Sasia për ${title}">
+                <button type="button" data-cart-drawer-action="minus" data-id="${id}" aria-label="Ule sasinë e ${title}" ${qty <= 1 ? "disabled" : ""}>&minus;</button>
                 <span>${qty}</span>
-                <button type="button" data-cart-drawer-action="plus" data-id="${id}" aria-label="Rrite sasinÃ« e ${title}" ${maxed ? "disabled" : ""}>+</button>
+                <button type="button" data-cart-drawer-action="plus" data-id="${id}" aria-label="Rrite sasinë e ${title}" ${maxed ? "disabled" : ""}>+</button>
               </div>
               <span class="cart-drawer-line-total">${money(Number(item.price || 0) * qty)}</span>
             </div>
-            <label class="cart-drawer-select"><input type="checkbox" data-cart-drawer-select data-id="${id}" ${item.selected !== false ? "checked" : ""}> PÃ«rfshi nÃ« porosi</label>
+            <label class="cart-drawer-select"><input type="checkbox" data-cart-drawer-select data-id="${id}" ${item.selected !== false ? "checked" : ""}> Përfshi në porosi</label>
           </div>
         </article>`;
       }).join("")
-    : `<div class="cart-drawer-empty"><span aria-hidden="true">ðŸ›’</span><h3>Shporta Ã«shtÃ« bosh</h3><p>Zgjidh produktet qÃ« tÃ« pÃ«lqejnÃ« dhe ato do tÃ« shfaqen kÃ«tu.</p><a class="cart-drawer-shop-link" href="shop.html">Shiko produktet</a></div>`;
+    : `<div class="cart-drawer-empty"><span aria-hidden="true">🛒</span><h3>Shporta është bosh</h3><p>Zgjidh produktet që të pëlqejnë dhe ato do të shfaqen këtu.</p><a class="cart-drawer-shop-link" href="shop.html">Shiko produktet</a></div>`;
   root.querySelector("#cart-drawer-footer").innerHTML = cart.length
-    ? `<div class="cart-drawer-subtotal"><span>NÃ«ntotali</span><strong>${money(subtotal)}</strong></div>
-       <p>DÃ«rgesa llogaritet gjatÃ« plotÃ«simit tÃ« porosisÃ«.</p>
-       <a class="cart-drawer-checkout ${selected.length ? "" : "is-disabled"}" href="checkout.html" ${selected.length ? "" : 'aria-disabled="true" tabindex="-1"'}>Vazhdo me porosinÃ«</a>
+    ? `<div class="cart-drawer-subtotal"><span>Nëntotali</span><strong>${money(subtotal)}</strong></div>
+       <p>Dërgesa llogaritet gjatë plotësimit të porosisë.</p>
+       <a class="cart-drawer-checkout ${selected.length ? "" : "is-disabled"}" href="checkout.html" ${selected.length ? "" : 'aria-disabled="true" tabindex="-1"'}>Vazhdo me porosinë</a>
        <button type="button" class="cart-drawer-continue" data-cart-drawer-close>Vazhdo blerjen</button>`
     : `<button type="button" class="cart-drawer-continue" data-cart-drawer-close>Vazhdo blerjen</button>`;
 }
@@ -1544,7 +1544,6 @@ function productCard(product) {
   const imageExtra = cardImage.srcset
     ? ` srcset="${escapeHtml(cardImage.srcset)}" sizes="(max-width: 760px) 50vw, (max-width: 1200px) 33vw, 300px" data-fallback="${escapeHtml(cardImage.fallback)}"`
     : "";
-  const safeProductFallback = escapeHtml(PLACEHOLDER_PRODUCT);
   const safePrice = escapeHtml(String(price));
   const safeStockQty = escapeHtml(String(stockQty));
   const trustPremium = isMk ? "Premium kvalitet" : "Premium Quality";
@@ -1572,7 +1571,7 @@ function productCard(product) {
           <span class="trust-pill">${escapeHtml(trustPremium)}</span>
           <span class="trust-pill">${escapeHtml(trustCod)}</span>
         </div>
-        <div class="product-trust-note">${escapeHtml(`${trustDelivery} â€¢ ${trustCheck}`)}</div>
+        <div class="product-trust-note">${escapeHtml(`${trustDelivery} • ${trustCheck}`)}</div>
         <div class="price product-price"><span class="price-current">${money(price)}</span>${old}${badge}</div>
         <div class="product-actions">
           <button class="wish-btn ${isWish(productId) ? "active" : ""}" data-wish data-id="${productId}" aria-label="Wishlist">${isWish(productId) ? "&#9829;" : "&#9825;"}</button>
@@ -2692,12 +2691,12 @@ async function loadAdminAnalytics() {
       if (element) element.textContent = number(value);
     }
     const pageNames = {
-      "index.html": "Kryefaqja", "shop.html": "Dyqani", "categories.html": "KategoritÃ«",
+      "index.html": "Kryefaqja", "shop.html": "Dyqani", "categories.html": "Kategoritë",
       "contact.html": "Kontakt", "about.html": "Rreth nesh", "offers.html": "Ofertat",
-      "cart.html": "Shporta", "checkout.html": "PlotÃ«simi i porosisÃ«",
-      "product.html": "Produkti", "wishlist.html": "Lista e dÃ«shirave",
-      "search.html": "KÃ«rkimi", "track-order.html": "Statusi i porosisÃ«",
-      "order-success.html": "Konfirmimi i porosisÃ«", "404.html": "Faqja nuk u gjet"
+      "cart.html": "Shporta", "checkout.html": "Plotësimi i porosisë",
+      "product.html": "Produkti", "wishlist.html": "Lista e dëshirave",
+      "search.html": "Kërkimi", "track-order.html": "Statusi i porosisë",
+      "order-success.html": "Konfirmimi i porosisë", "404.html": "Faqja nuk u gjet"
     };
     const pages = Array.isArray(data?.pages) ? data.pages : [];
     document.querySelector("#analytics-pages-body").innerHTML = pages.length
@@ -2705,10 +2704,10 @@ async function loadAdminAnalytics() {
           const file = String(item.page_path || "").replace(/^\//, "");
           return `<tr><td>${escapeHtml(pageNames[file] || file)}</td><td>${number(item.views)}</td></tr>`;
         }).join("")
-      : `<tr><td colspan="2">Ende nuk ka vizita tÃ« regjistruara.</td></tr>`;
+      : `<tr><td colspan="2">Ende nuk ka vizita të regjistruara.</td></tr>`;
   } catch (error) {
     console.error("Analytics unavailable:", error);
-    document.querySelector("#analytics-pages-body").innerHTML = `<tr><td colspan="2">Statistikat nuk janÃ« tÃ« disponueshme pÃ«r momentin.</td></tr>`;
+    document.querySelector("#analytics-pages-body").innerHTML = `<tr><td colspan="2">Statistikat nuk janë të disponueshme për momentin.</td></tr>`;
   }
 }
 
@@ -3037,7 +3036,7 @@ function initMobileHamburgerMenu() {
       .map((a) => {
         const href = a.getAttribute("href") || "#";
         const isTrack = href.toLowerCase().includes("track-order.html");
-        const label = isTrack ? "ðŸ“¦ Porosia Ime" : (a.textContent || "");
+        const label = isTrack ? "📦 Porosia Ime" : (a.textContent || "");
         return `<a class="mobile-nav-link" href="${href}">${label}</a>`;
       })
       .join("");
@@ -3050,7 +3049,7 @@ function initMobileHamburgerMenu() {
       <div class="mobile-nav-section-label">${mk ? "Informacii" : "Informacione"}</div>
       <a class="mobile-nav-link mobile-nav-link-feature" href="index.html#shipping-rates">
         <span class="mobile-nav-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg></span>
-        <span>${mk ? "Ceni za dostava" : "Tarifat e dÃ«rgesÃ«s"}</span><span class="mobile-nav-link-arrow" aria-hidden="true">&rsaquo;</span>
+        <span>${mk ? "Ceni za dostava" : "Tarifat e dërgesës"}</span><span class="mobile-nav-link-arrow" aria-hidden="true">&rsaquo;</span>
       </a>
       <a class="mobile-nav-link mobile-nav-link-feature" href="index.html#store-location">
         <span class="mobile-nav-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
@@ -4439,14 +4438,14 @@ async function restoreProductPages(saved) {
         if (state[paginationKey].page <= previousPage) break;
       }
     } catch (error) {
-      console.error("Nuk u rikthyen tÃ« gjitha produktet pas rifreskimit:", error);
+      console.error("Nuk u rikthyen të gjitha produktet pas rifreskimit:", error);
     }
   }
 }
 
 /* ===================================================================
    Welcome banner: centred announcement shown for a few seconds on landing.
-   Configured in Admin > Settings > "Baneri i mirÃ«seardhjes" (app_settings welcome_banner_*).
+   Configured in Admin > Settings > "Baneri i mirëseardhjes" (app_settings welcome_banner_*).
    =================================================================== */
 const WELCOME_BANNER_SEEN_KEY = "vlera_welcome_banner_seen";
 const WELCOME_BANNER_SKIP_PAGES = new Set(["admin", "checkout", "order-success", "404"]);
@@ -4528,7 +4527,7 @@ function showWelcomeBanner(cfg, { preview = false } = {}) {
         <p class="wb-text" id="wb-text" hidden></p>
         <div class="wb-actions">
           <a class="wb-cta" hidden></a>
-          <button type="button" class="wb-later">MÃ« vonÃ«</button>
+          <button type="button" class="wb-later">Më vonë</button>
         </div>
       </div>
       <div class="wb-progress" aria-hidden="true"><span></span></div>
@@ -4663,7 +4662,7 @@ function bootWelcomeBanner() {
   }
 }
 
-/* ---- Admin: Settings > Baneri i mirÃ«seardhjes ---- */
+/* ---- Admin: Settings > Baneri i mirëseardhjes ---- */
 function readWelcomeBannerForm(form) {
   const v = (name) => form.querySelector(`[name='${name}']`);
   return {
@@ -4715,7 +4714,7 @@ async function renderWelcomeBannerStats() {
       <div><strong>${views}</strong><span>shfaqje</span></div>
       <div><strong>${clicks}</strong><span>klikime</span></div>
       <div><strong>${ctr}%</strong><span>CTR</span></div>
-      <small>30 ditÃ«t e fundit</small>`;
+      <small>30 ditët e fundit</small>`;
   } catch {
     box.textContent = "";
   }
@@ -4741,7 +4740,7 @@ function bootAdminWelcomeBanner() {
     const file = fileInput.files?.[0];
     const removeImage = form.querySelector("[name='removeImage']").checked;
     const cfg = welcomeBannerConfig({ ...draft, welcome_banner_image: removeImage ? "" : state.settings.welcome_banner_image });
-    if (!cfg.title) return alert("Shkruaj njÃ« titull pÃ«r banerin.");
+    if (!cfg.title) return alert("Shkruaj një titull për banerin.");
     if (file) cfg.image = URL.createObjectURL(file);
     showWelcomeBanner(cfg, { preview: true });
   });
@@ -4749,9 +4748,9 @@ function bootAdminWelcomeBanner() {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const payload = readWelcomeBannerForm(form);
-    if (payload.welcome_banner_enabled === "1" && !payload.welcome_banner_title) return alert("Baneri aktiv ka nevojÃ« pÃ«r titull.");
+    if (payload.welcome_banner_enabled === "1" && !payload.welcome_banner_title) return alert("Baneri aktiv ka nevojë për titull.");
     if (payload.welcome_banner_cta_label && !safeBannerLink(payload.welcome_banner_cta_url)) {
-      return alert("Linku i butonit duhet tÃ« jetÃ« p.sh. offers.html ose https://...");
+      return alert("Linku i butonit duhet të jetë p.sh. offers.html ose https://...");
     }
     const button = form.querySelector("button[type='submit']");
     button.disabled = true;
@@ -4761,7 +4760,7 @@ function bootAdminWelcomeBanner() {
       else if (form.querySelector("[name='removeImage']").checked) payload.welcome_banner_image = "";
       state.settings = { ...state.settings, ...(await api("/settings", { method: "PUT", body: JSON.stringify(payload) })) };
       renderAdminWelcomeBanner();
-      alert(payload.welcome_banner_enabled === "1" ? "Baneri u ruajt dhe Ã«shtÃ« aktiv." : "Baneri u ruajt (joaktiv).");
+      alert(payload.welcome_banner_enabled === "1" ? "Baneri u ruajt dhe është aktiv." : "Baneri u ruajt (joaktiv).");
     } catch (error) {
       alert(error.message || "Baneri nuk u ruajt.");
     } finally {
