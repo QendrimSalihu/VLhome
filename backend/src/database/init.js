@@ -113,7 +113,7 @@ export async function initDatabase() {
 
     CREATE TABLE IF NOT EXISTS site_analytics_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      event_type TEXT NOT NULL CHECK (event_type IN ('page_view', 'instagram_click')),
+      event_type TEXT NOT NULL CHECK (event_type IN ('page_view', 'instagram_click', 'banner_view', 'banner_click')),
       page_path TEXT NOT NULL,
       visitor_id TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -153,6 +153,33 @@ export async function initDatabase() {
     SET tracking_code = 'TRK' || id || SUBSTR(UPPER(HEX(RANDOMBLOB(2))), 1, 4)
     WHERE tracking_code IS NULL OR TRIM(tracking_code) = ''
   `);
+
+  // SQLite cannot alter a CHECK constraint: rebuild site_analytics_events once (all rows and ids
+  // kept, one transaction) so it accepts the welcome-banner event types. Indexes are re-created below.
+  const analyticsDef = await db.get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'site_analytics_events'");
+  if (analyticsDef?.sql && !analyticsDef.sql.includes("'banner_view'")) {
+    await db.exec("BEGIN IMMEDIATE");
+    try {
+      await db.exec(`
+        CREATE TABLE site_analytics_events_v2 (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          event_type TEXT NOT NULL CHECK (event_type IN ('page_view', 'instagram_click', 'banner_view', 'banner_click')),
+          page_path TEXT NOT NULL,
+          visitor_id TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO site_analytics_events_v2 (id, event_type, page_path, visitor_id, created_at)
+          SELECT id, event_type, page_path, visitor_id, created_at FROM site_analytics_events;
+        DROP TABLE site_analytics_events;
+        ALTER TABLE site_analytics_events_v2 RENAME TO site_analytics_events;
+      `);
+      await db.exec("COMMIT");
+      console.log("Migrated site_analytics_events to accept banner events.");
+    } catch (error) {
+      await db.exec("ROLLBACK");
+      throw error;
+    }
+  }
 
   await db.exec(`
     CREATE INDEX IF NOT EXISTS idx_products_category_active_id ON products(category_id, is_active, id DESC);

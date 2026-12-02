@@ -3740,3 +3740,112 @@ body.cart-drawer-open{overflow:hidden}
   .product-card.product-reveal{opacity:1;transform:none;transition:none}
 }
 
+
+/* ===================================================================
+   Welcome banner (centred, timed): see bootWelcomeBanner() in main.js
+   =================================================================== */
+html.wb-lock,html.wb-lock body{overflow:hidden}
+.wb-overlay{
+  position:fixed;inset:0;z-index:2147483000;
+  display:flex;align-items:center;justify-content:center;padding:24px;
+  background:rgba(9,28,25,.58);
+  -webkit-backdrop-filter:blur(7px) saturate(115%);backdrop-filter:blur(7px) saturate(115%);
+  opacity:0;transition:opacity .32s ease;
+}
+.wb-overlay.wb-open{opacity:1}
+.wb-overlay.wb-closing{opacity:0}
+.wb-card{
+  position:relative;display:grid;grid-template-columns:1fr;
+  width:min(520px,100%);max-height:calc(100vh - 48px);overflow:hidden;
+  border-radius:22px;color:#f7f1e6;
+  background:var(--hero-surface);
+  box-shadow:0 40px 90px rgba(5,20,18,.45),0 0 0 1px rgba(214,188,138,.35) inset;
+  transform:translateY(26px) scale(.96);opacity:0;
+  transition:transform .55s cubic-bezier(.16,1,.3,1),opacity .4s ease;
+}
+.wb-open .wb-card{transform:none;opacity:1}
+.wb-closing .wb-card{transform:translateY(12px) scale(.98);opacity:0;transition-duration:.3s}
+.wb-has-image .wb-card{width:min(940px,100%);grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);background:#fffdf8;color:var(--text)}
+.wb-media{position:relative;overflow:hidden;min-height:420px;background:var(--surface-2)}
+.wb-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.06);transition:transform 9s ease-out}
+.wb-open .wb-media img{transform:scale(1)}
+.wb-media::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,0) 70%,rgba(255,253,248,.18))}
+.wb-body{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:52px 44px 48px;text-align:center}
+.wb-has-image .wb-body{text-align:left;padding:56px 48px 52px}
+.wb-body::before{
+  content:"";display:block;width:54px;height:1px;margin:0 auto 4px;
+  background:linear-gradient(90deg,transparent,var(--gold-soft),transparent);
+}
+.wb-has-image .wb-body::before{margin:0 0 4px;background:linear-gradient(90deg,var(--accent),transparent)}
+.wb-eyebrow{font-size:.74rem;font-weight:800;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-soft)}
+.wb-has-image .wb-eyebrow{color:#a8873f}
+.wb-title{
+  margin:0;font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;
+  font-size:clamp(2rem,3.6vw,2.9rem);line-height:1.05;letter-spacing:-.01em;color:#fffaf0;
+}
+.wb-has-image .wb-title{color:var(--text-strong)}
+.wb-text{margin:0;font-size:1.02rem;line-height:1.6;color:rgba(247,241,230,.86)}
+.wb-has-image .wb-text{color:var(--muted)}
+.wb-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 18px;margin-top:10px}
+.wb-has-image .wb-actions{justify-content:flex-start}
+.wb-cta{
+  display:inline-flex;align-items:center;gap:10px;padding:14px 26px;border-radius:999px;
+  font-weight:800;letter-spacing:.02em;color:#10302b;
+  background:linear-gradient(135deg,#e2c995,#c6a86b);
+  box-shadow:0 10px 24px rgba(198,168,107,.35);
+  transition:transform .2s ease,box-shadow .2s ease,filter .2s ease;
+}
+.wb-cta::after{content:"\2192";transition:transform .2s ease}
+.wb-cta:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(198,168,107,.45);filter:brightness(1.04)}
+.wb-cta:hover::after{transform:translateX(3px)}
+.wb-has-image .wb-cta{color:#fff;background:linear-gradient(135deg,var(--brand-2),var(--brand));box-shadow:0 10px 24px rgba(15,61,55,.28)}
+.wb-later{border:0;background:none;padding:8px 4px;font:inherit;font-weight:600;font-size:.92rem;color:rgba(247,241,230,.72);cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(214,188,138,.5)}
+.wb-has-image .wb-later{color:var(--muted)}
+.wb-close{
+  position:absolute;top:14px;right:14px;z-index:2;width:40px;height:40px;border-radius:50%;
+  border:1px solid rgba(214,188,138,.45);background:rgba(255,255,255,.1);color:inherit;
+  font-size:1.6rem;line-height:1;cursor:pointer;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  transition:background .2s ease,transform .2s ease;
+}
+.wb-has-image .wb-close{background:rgba(255,253,248,.9);color:var(--text-strong);border-color:var(--border)}
+.wb-close:hover{transform:rotate(90deg);background:rgba(255,255,255,.22)}
+.wb-close:focus-visible,.wb-cta:focus-visible,.wb-later:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wb-progress{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(214,188,138,.18)}
+.wb-progress span{display:block;height:100%;transform-origin:left center;background:linear-gradient(90deg,var(--accent),#e8d3a4)}
+.wb-paused .wb-progress span{opacity:.55}
+@media (max-width:760px){
+  .wb-overlay{align-items:flex-end;padding:12px}
+  .wb-card,.wb-has-image .wb-card{width:100%;grid-template-columns:1fr;border-radius:20px;max-height:calc(100vh - 24px);overflow:auto}
+  .wb-media{min-height:0;height:min(36vh,260px)}
+  .wb-body,.wb-has-image .wb-body{padding:30px 22px 28px;text-align:center}
+  .wb-has-image .wb-body::before{margin:0 auto 4px;background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+  .wb-has-image .wb-actions{justify-content:center}
+  .wb-cta{width:100%;justify-content:center}
+  .wb-card{transform:translateY(60px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .wb-overlay,.wb-card,.wb-media img,.wb-cta,.wb-close{transition:none}
+  .wb-card,.wb-media img{transform:none}
+}
+
+/* Admin panel for the banner */
+.wb-admin-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.wb-admin-sub{margin:4px 0 0;color:var(--muted);font-size:.92rem}
+.wb-admin-stats{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.wb-admin-stats div{display:flex;flex-direction:column;align-items:center;min-width:64px;padding:6px 10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
+.wb-admin-stats strong{font-size:1.15rem;color:var(--text-strong)}
+.wb-admin-stats span,.wb-admin-stats small{font-size:.75rem;color:var(--muted)}
+.wb-switch{display:inline-flex;gap:10px;align-items:center;font-weight:700;margin-bottom:12px;cursor:pointer}
+.wb-switch input{width:20px;height:20px;accent-color:var(--brand)}
+.wb-admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.wb-admin-grid label{display:flex;flex-direction:column;gap:6px;font-size:.86rem;font-weight:600;color:var(--muted)}
+.wb-admin-grid input:not([type=checkbox]):not([type=file]),.wb-admin-grid select,.wb-admin-grid textarea{font:inherit;font-weight:500;color:var(--text);padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff}
+.wb-admin-grid textarea{resize:vertical}
+.wb-span-2{grid-column:1/-1}
+.wb-admin-image{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.wb-admin-image img{width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--border)}
+.wb-admin-image .wb-remove-image{flex-direction:row;align-items:center;justify-content:flex-start;justify-self:start;gap:8px;grid-column:1/-1;cursor:pointer}
+.wb-admin-image .wb-remove-image input,.wb-switch input{width:18px!important;height:18px;min-width:0;flex:none;margin:0;padding:0;accent-color:var(--brand)}
+.wb-admin-actions{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:760px){.wb-admin-grid{grid-template-columns:1fr}.wb-admin-image{grid-template-columns:1fr}}

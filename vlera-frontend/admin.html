@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Admin | VLERA</title>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261103-sticky-refresh">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261202-welcome-banner">
   <link rel="stylesheet" href="./assets/css/admin.css?v=20261103-edit-button">
 </head>
 <body class="admin-body">
@@ -303,6 +303,46 @@
             <button class="btn btn-primary" type="submit">Ruaj Settings</button>
           </form>
         </section>
+
+        <section class="panel wb-admin" id="admin-welcome-banner" style="margin-top:14px">
+          <div class="wb-admin-head">
+            <div>
+              <h3 style="margin:0">Baneri i mirëseardhjes</h3>
+              <p class="wb-admin-sub">Shfaqet në mes të faqes për disa sekonda sapo klienti hyn në website.</p>
+            </div>
+            <div class="wb-admin-stats" id="wb-admin-stats" aria-live="polite"></div>
+          </div>
+          <form id="admin-welcome-banner-form" novalidate>
+            <label class="wb-switch"><input type="checkbox" name="enabled"><span>Aktiv në website</span></label>
+            <div class="wb-admin-grid">
+              <label>Etiketa e vogël<input name="eyebrow" maxlength="40" placeholder="p.sh. OFERTË E RE"></label>
+              <label>Titulli *<input name="title" maxlength="90" placeholder="p.sh. Koleksioni i ri i dimrit"></label>
+              <label class="wb-span-2">Teksti<textarea name="text" maxlength="240" rows="3" placeholder="p.sh. Zbritje deri në 30% për setet e darkës. Vetëm këtë javë."></textarea></label>
+              <label>Teksti i butonit<input name="ctaLabel" maxlength="40" placeholder="p.sh. Shiko ofertat"></label>
+              <label>Linku i butonit<input name="ctaUrl" maxlength="300" placeholder="offers.html ose https://..."></label>
+              <label>Sa sekonda shfaqet<input name="seconds" type="number" min="3" max="30" step="1" value="8"></label>
+              <label>Sa shpesh<select name="frequency">
+                <option value="session">Një herë për vizitë</option>
+                <option value="day">Një herë në ditë</option>
+                <option value="always">Në çdo hapje faqeje</option>
+              </select></label>
+              <label>Fillon më (opsionale)<input name="startsAt" type="date"></label>
+              <label>Mbaron më (opsionale)<input name="endsAt" type="date"></label>
+              <div class="wb-span-2 wb-admin-image">
+                <img id="wb-admin-image-preview" alt="" hidden>
+                <label class="panel" style="display:block;cursor:pointer;padding:10px;margin:0">
+                  Foto e banerit (opsionale; e rekomanduar 1200×900)
+                  <input name="image" type="file" accept="image/*" style="margin-top:8px">
+                </label>
+                <label class="wb-remove-image" hidden><input type="checkbox" name="removeImage"> Hiq foton</label>
+              </div>
+            </div>
+            <div class="wb-admin-actions">
+              <button class="btn btn-primary" type="submit">Ruaj banerin</button>
+              <button class="btn" type="button" id="wb-admin-preview">Shiko paraprakisht</button>
+            </div>
+          </form>
+        </section>
       </section>
 
       <section class="admin-page" data-admin-page="actions" id="actions">
@@ -317,7 +357,7 @@
       </section>
     </main>
   </div>
-  <script src="./assets/js/main.js?v=20261103-sticky-refresh"></script>
+  <script src="./assets/js/main.js?v=20261202-welcome-banner"></script>
 </body>
 </html>
 

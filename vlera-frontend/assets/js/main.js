@@ -3939,6 +3939,8 @@ async function bootAdmin() {
     });
   }
 
+  bootAdminWelcomeBanner();
+
   const slideForm = document.querySelector("#admin-slide-form");
   if (slideForm) {
     slideForm.addEventListener("submit", async (e) => {
@@ -4398,6 +4400,332 @@ async function restoreProductPages(saved) {
   }
 }
 
+/* ===================================================================
+   Welcome banner: centred announcement shown for a few seconds on landing.
+   Configured in Admin > Settings > "Baneri i mirëseardhjes" (app_settings welcome_banner_*).
+   =================================================================== */
+const WELCOME_BANNER_SEEN_KEY = "vlera_welcome_banner_seen";
+const WELCOME_BANNER_SKIP_PAGES = new Set(["admin", "checkout", "order-success", "404"]);
+
+function welcomeBannerConfig(settings = state.settings) {
+  const s = settings || {};
+  const seconds = Math.min(30, Math.max(3, Number(s.welcome_banner_seconds) || 8));
+  return {
+    enabled: String(s.welcome_banner_enabled || "0") === "1",
+    image: String(s.welcome_banner_image || "").trim(),
+    eyebrow: String(s.welcome_banner_eyebrow || "").trim(),
+    title: String(s.welcome_banner_title || "").trim(),
+    text: String(s.welcome_banner_text || "").trim(),
+    ctaLabel: String(s.welcome_banner_cta_label || "").trim(),
+    ctaUrl: String(s.welcome_banner_cta_url || "").trim(),
+    seconds,
+    frequency: ["session", "day", "always"].includes(s.welcome_banner_frequency) ? s.welcome_banner_frequency : "session",
+    startsAt: String(s.welcome_banner_starts_at || ""),
+    endsAt: String(s.welcome_banner_ends_at || ""),
+    version: String(s.welcome_banner_version || "0")
+  };
+}
+
+function safeBannerLink(url) {
+  const value = String(url || "").trim();
+  if (/^https:\/\/[^\s]+$/i.test(value)) return { href: value, external: true };
+  if (/^\/?[a-z0-9][a-z0-9\-./?=&%#_]*$/i.test(value)) return { href: value, external: false };
+  return null;
+}
+
+function localIsoDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function welcomeBannerAlreadySeen(cfg) {
+  try {
+    if (cfg.frequency === "always") return false;
+    const store = cfg.frequency === "session" ? sessionStorage : localStorage;
+    const seen = JSON.parse(store.getItem(WELCOME_BANNER_SEEN_KEY) || "null");
+    if (!seen || seen.version !== cfg.version) return false;
+    if (cfg.frequency === "day") return Date.now() - Number(seen.at || 0) < 24 * 60 * 60 * 1000;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function markWelcomeBannerSeen(cfg) {
+  try {
+    if (cfg.frequency === "always") return;
+    const store = cfg.frequency === "session" ? sessionStorage : localStorage;
+    store.setItem(WELCOME_BANNER_SEEN_KEY, JSON.stringify({ version: cfg.version, at: Date.now() }));
+  } catch {
+    // storage blocked (private mode): banner may show again, which is acceptable
+  }
+}
+
+function showWelcomeBanner(cfg, { preview = false } = {}) {
+  if (!cfg.title) return null;
+  document.querySelector("#welcome-banner")?.remove();
+
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  // blob: = a photo just picked in the admin form (preview before upload)
+  const imageUrl = !cfg.image ? "" : cfg.image.startsWith("blob:") ? cfg.image : toImageUrl(cfg.image);
+  const link = cfg.ctaLabel ? safeBannerLink(cfg.ctaUrl) : null;
+  const pagePath = `/${getPageSourceName() || "index"}.html`;
+  const previousFocus = document.activeElement;
+
+  const root = document.createElement("div");
+  root.id = "welcome-banner";
+  root.className = `wb-overlay${imageUrl ? " wb-has-image" : ""}`;
+  root.innerHTML = `
+    <div class="wb-card" role="dialog" aria-modal="true" aria-labelledby="wb-title" aria-describedby="wb-text">
+      <button type="button" class="wb-close" aria-label="Mbyll">&times;</button>
+      <div class="wb-media" hidden><img alt=""></div>
+      <div class="wb-body">
+        <span class="wb-eyebrow" hidden></span>
+        <h2 class="wb-title" id="wb-title"></h2>
+        <p class="wb-text" id="wb-text" hidden></p>
+        <div class="wb-actions">
+          <a class="wb-cta" hidden></a>
+          <button type="button" class="wb-later">Më vonë</button>
+        </div>
+      </div>
+      <div class="wb-progress" aria-hidden="true"><span></span></div>
+    </div>`;
+
+  // all admin-provided text goes through textContent (never innerHTML)
+  const q = (sel) => root.querySelector(sel);
+  q(".wb-title").textContent = cfg.title;
+  if (cfg.eyebrow) { q(".wb-eyebrow").textContent = cfg.eyebrow; q(".wb-eyebrow").hidden = false; }
+  if (cfg.text) { q(".wb-text").textContent = cfg.text; q(".wb-text").hidden = false; }
+  if (imageUrl) {
+    q(".wb-media").hidden = false;
+    const img = q(".wb-media img");
+    img.src = imageUrl;
+    img.decoding = "async";
+    img.addEventListener("error", () => { q(".wb-media").hidden = true; root.classList.remove("wb-has-image"); });
+  }
+  if (link) {
+    const cta = q(".wb-cta");
+    cta.textContent = cfg.ctaLabel;
+    cta.href = link.href;
+    cta.hidden = false;
+    if (link.external) { cta.target = "_blank"; cta.rel = "noopener noreferrer"; }
+    cta.addEventListener("click", () => {
+      if (!preview) sendAnalyticsEvent("banner_click", pagePath);
+      close();
+    });
+  }
+
+  // countdown that pauses on hover/focus and while the tab is hidden
+  const total = cfg.seconds * 1000;
+  let remaining = total;
+  let last = performance.now();
+  let paused = false;
+  let raf = 0;
+  let closed = false;
+  const bar = q(".wb-progress span");
+  const tick = (now, fromRaf = true) => {
+    if (closed) return;
+    if (!paused && !document.hidden) remaining -= Math.max(0, now - last);
+    last = now;
+    bar.style.transform = `scaleX(${Math.max(0, remaining / total)})`;
+    if (remaining <= 0) return close();
+    if (fromRaf) raf = requestAnimationFrame((t) => tick(t, true));
+  };
+  const card = q(".wb-card");
+  card.addEventListener("pointerenter", () => { paused = true; root.classList.add("wb-paused"); });
+  card.addEventListener("pointerleave", () => { if (keyboardHold) return; paused = false; root.classList.remove("wb-paused"); });
+  // Keyboard users get unlimited time (WCAG 2.2.1): the first Tab inside the banner stops the countdown.
+  // (Not on focusin: the close button is focused automatically on open, which must not pause it.)
+  let keyboardHold = false;
+
+  const onKey = (e) => {
+    if (e.key === "Escape") { e.preventDefault(); close(); return; }
+    if (e.key !== "Tab") return;
+    if (!keyboardHold) { keyboardHold = true; paused = true; root.classList.add("wb-paused"); }
+    const focusables = [...card.querySelectorAll("a:not([hidden]), button")].filter((el) => !el.hidden);
+    const first = focusables[0];
+    const lastEl = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); lastEl.focus(); }
+    else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); first.focus(); }
+  };
+
+  function close() {
+    if (closed) return;
+    closed = true;
+    cancelAnimationFrame(raf);
+    document.removeEventListener("keydown", onKey, true);
+    document.documentElement.classList.remove("wb-lock");
+    const done = () => {
+      root.remove();
+      if (previousFocus && typeof previousFocus.focus === "function") previousFocus.focus({ preventScroll: true });
+    };
+    if (reduceMotion) return done();
+    root.classList.remove("wb-open");
+    root.classList.add("wb-closing");
+    setTimeout(done, 320);
+  }
+
+  q(".wb-close").addEventListener("click", close);
+  q(".wb-later").addEventListener("click", close);
+  root.addEventListener("click", (e) => { if (e.target === root) close(); });
+  document.addEventListener("keydown", onKey, true);
+
+  document.body.appendChild(root);
+  document.documentElement.classList.add("wb-lock");
+  // Open with a reflow + plain timer, NOT requestAnimationFrame: rAF is paused in background
+  // tabs / throttled iframes, which would leave an invisible overlay over a locked page.
+  void root.offsetWidth;
+  root.classList.add("wb-open");
+  q(".wb-close").focus({ preventScroll: true });
+  last = performance.now();
+  raf = requestAnimationFrame((t) => tick(t, true));
+  // backup clock for when rAF is throttled: the banner still closes on time
+  const backup = setInterval(() => {
+    if (closed) return clearInterval(backup);
+    if (performance.now() - last > 250) tick(performance.now(), false);
+  }, 250);
+  if (!preview) {
+    markWelcomeBannerSeen(cfg); // counted as seen once shown, so a reload mid-countdown doesn't repeat it
+    sendAnalyticsEvent("banner_view", pagePath);
+  }
+  return { close };
+}
+
+function bootWelcomeBanner() {
+  if (isAdminPage() || WELCOME_BANNER_SKIP_PAGES.has(getPageSourceName())) return;
+  const cfg = welcomeBannerConfig();
+  if (!cfg.enabled || !cfg.title) return;
+  const today = localIsoDate();
+  if (cfg.startsAt && today < cfg.startsAt) return;
+  if (cfg.endsAt && today > cfg.endsAt) return;
+  if (welcomeBannerAlreadySeen(cfg)) return;
+
+  const open = () => {
+    // never cover the cart drawer or the WhatsApp form if the customer already opened one
+    if (document.querySelector("#vlera-cart-drawer.is-open, #wa-lead-overlay.show, #wa-lead-overlay.open, #welcome-banner")) return;
+    showWelcomeBanner(cfg);
+  };
+  // let the page paint first, then show the banner
+  const delay = 900;
+  if (cfg.image) {
+    const pre = new Image();
+    let fired = false;
+    const go = () => { if (!fired) { fired = true; setTimeout(open, delay); } };
+    pre.onload = go;
+    pre.onerror = go;
+    pre.src = toImageUrl(cfg.image);
+    setTimeout(go, 2500); // slow image: show anyway
+  } else {
+    setTimeout(open, delay);
+  }
+}
+
+/* ---- Admin: Settings > Baneri i mirëseardhjes ---- */
+function readWelcomeBannerForm(form) {
+  const v = (name) => form.querySelector(`[name='${name}']`);
+  return {
+    welcome_banner_enabled: v("enabled").checked ? "1" : "0",
+    welcome_banner_eyebrow: v("eyebrow").value.trim(),
+    welcome_banner_title: v("title").value.trim(),
+    welcome_banner_text: v("text").value.trim(),
+    welcome_banner_cta_label: v("ctaLabel").value.trim(),
+    welcome_banner_cta_url: v("ctaUrl").value.trim(),
+    welcome_banner_seconds: Math.min(30, Math.max(3, Number(v("seconds").value) || 8)),
+    welcome_banner_frequency: v("frequency").value,
+    welcome_banner_starts_at: v("startsAt").value,
+    welcome_banner_ends_at: v("endsAt").value
+  };
+}
+
+function renderAdminWelcomeBanner() {
+  const form = document.querySelector("#admin-welcome-banner-form");
+  if (!form) return;
+  const cfg = welcomeBannerConfig();
+  const v = (name) => form.querySelector(`[name='${name}']`);
+  v("enabled").checked = cfg.enabled;
+  v("eyebrow").value = cfg.eyebrow;
+  v("title").value = cfg.title;
+  v("text").value = cfg.text;
+  v("ctaLabel").value = cfg.ctaLabel;
+  v("ctaUrl").value = cfg.ctaUrl;
+  v("seconds").value = String(cfg.seconds);
+  v("frequency").value = cfg.frequency;
+  v("startsAt").value = cfg.startsAt;
+  v("endsAt").value = cfg.endsAt;
+  v("image").value = "";
+  v("removeImage").checked = false;
+  const preview = document.querySelector("#wb-admin-image-preview");
+  preview.hidden = !cfg.image;
+  if (cfg.image) preview.src = toImageUrl(cfg.image);
+  form.querySelector(".wb-remove-image").hidden = !cfg.image;
+}
+
+async function renderWelcomeBannerStats() {
+  const box = document.querySelector("#wb-admin-stats");
+  if (!box) return;
+  try {
+    const data = await api("/site-analytics/summary?period=30d");
+    const views = Number(data?.totals?.banner_views || 0);
+    const clicks = Number(data?.totals?.banner_clicks || 0);
+    const ctr = views ? ((clicks / views) * 100).toFixed(1) : "0.0";
+    box.innerHTML = `
+      <div><strong>${views}</strong><span>shfaqje</span></div>
+      <div><strong>${clicks}</strong><span>klikime</span></div>
+      <div><strong>${ctr}%</strong><span>CTR</span></div>
+      <small>30 ditët e fundit</small>`;
+  } catch {
+    box.textContent = "";
+  }
+}
+
+function bootAdminWelcomeBanner() {
+  const form = document.querySelector("#admin-welcome-banner-form");
+  if (!form) return;
+  renderAdminWelcomeBanner();
+  renderWelcomeBannerStats();
+
+  const fileInput = form.querySelector("[name='image']");
+  const previewImg = document.querySelector("#wb-admin-image-preview");
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    previewImg.src = URL.createObjectURL(file);
+    previewImg.hidden = false;
+  });
+
+  document.querySelector("#wb-admin-preview")?.addEventListener("click", () => {
+    const draft = readWelcomeBannerForm(form);
+    const file = fileInput.files?.[0];
+    const removeImage = form.querySelector("[name='removeImage']").checked;
+    const cfg = welcomeBannerConfig({ ...draft, welcome_banner_image: removeImage ? "" : state.settings.welcome_banner_image });
+    if (!cfg.title) return alert("Shkruaj një titull për banerin.");
+    if (file) cfg.image = URL.createObjectURL(file);
+    showWelcomeBanner(cfg, { preview: true });
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = readWelcomeBannerForm(form);
+    if (payload.welcome_banner_enabled === "1" && !payload.welcome_banner_title) return alert("Baneri aktiv ka nevojë për titull.");
+    if (payload.welcome_banner_cta_label && !safeBannerLink(payload.welcome_banner_cta_url)) {
+      return alert("Linku i butonit duhet të jetë p.sh. offers.html ose https://...");
+    }
+    const button = form.querySelector("button[type='submit']");
+    button.disabled = true;
+    try {
+      const file = fileInput.files?.[0];
+      if (file) payload.welcome_banner_image = await apiUploadImage(file);
+      else if (form.querySelector("[name='removeImage']").checked) payload.welcome_banner_image = "";
+      state.settings = { ...state.settings, ...(await api("/settings", { method: "PUT", body: JSON.stringify(payload) })) };
+      renderAdminWelcomeBanner();
+      alert(payload.welcome_banner_enabled === "1" ? "Baneri u ruajt dhe është aktiv." : "Baneri u ruajt (joaktiv).");
+    } catch (error) {
+      alert(error.message || "Baneri nuk u ruajt.");
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   if (isAdminPage()) setAdminUiLocked(true);
   bootSiteAnalytics();
@@ -4446,6 +4774,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelector(window.location.hash)?.scrollIntoView();
   }
   bootAutoProductPagination();
+  bootWelcomeBanner();
 });
 
 window.deleteProduct = deleteProduct;

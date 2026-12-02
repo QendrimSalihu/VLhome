@@ -24,7 +24,9 @@ export const siteAnalyticsRepository = {
         COUNT(CASE WHEN event_type = 'page_view' THEN 1 END) AS page_views,
         COUNT(DISTINCT CASE WHEN event_type = 'page_view' AND visitor_id <> '' THEN visitor_id END) AS unique_visitors,
         COUNT(CASE WHEN event_type = 'page_view' AND page_path = '/contact.html' THEN 1 END) AS contact_views,
-        COUNT(CASE WHEN event_type = 'instagram_click' AND page_path = '/contact.html' THEN 1 END) AS instagram_clicks
+        COUNT(CASE WHEN event_type = 'instagram_click' AND page_path = '/contact.html' THEN 1 END) AS instagram_clicks,
+        COUNT(CASE WHEN event_type = 'banner_view' THEN 1 END) AS banner_views,
+        COUNT(CASE WHEN event_type = 'banner_click' THEN 1 END) AS banner_clicks
       FROM site_analytics_events ${where}
     `);
     const pages = await db.all(`

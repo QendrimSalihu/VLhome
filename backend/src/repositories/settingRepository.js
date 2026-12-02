@@ -1,11 +1,27 @@
 import { getDb } from "../database/connection.js";
 
-const ALLOWED_KEYS = ["store_name", "phone", "email", "instagram_url", "free_shipping_threshold"];
+export const WELCOME_BANNER_KEYS = [
+  "welcome_banner_enabled",
+  "welcome_banner_image",
+  "welcome_banner_eyebrow",
+  "welcome_banner_title",
+  "welcome_banner_text",
+  "welcome_banner_cta_label",
+  "welcome_banner_cta_url",
+  "welcome_banner_seconds",
+  "welcome_banner_frequency",
+  "welcome_banner_starts_at",
+  "welcome_banner_ends_at",
+  "welcome_banner_version"
+];
+
+const ALLOWED_KEYS = ["store_name", "phone", "email", "instagram_url", "free_shipping_threshold", ...WELCOME_BANNER_KEYS];
 
 export const settingRepository = {
   async getAll() {
     const db = await getDb();
-    const rows = await db.all("SELECT key, value FROM app_settings WHERE key IN (?, ?, ?, ?, ?)", ALLOWED_KEYS);
+    const placeholders = ALLOWED_KEYS.map(() => "?").join(", ");
+    const rows = await db.all(`SELECT key, value FROM app_settings WHERE key IN (${placeholders})`, ALLOWED_KEYS);
     return rows.reduce((acc, row) => {
       acc[row.key] = row.value;
       return acc;
@@ -24,4 +40,3 @@ export const settingRepository = {
     return this.getAll();
   }
 };
-
