@@ -5078,6 +5078,7 @@ function bootAdminDiscounts() {
 
   // ---------- KPIs + active discounts ----------
   const renderKpis = () => {
+    paintStatus();
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     set("#dsc-kpi-active", active.length);
     set("#dsc-kpi-popup", active.filter((p) => p.promo_featured).length);
@@ -5409,13 +5410,29 @@ function bootAdminDiscounts() {
     }
     return out;
   };
-  api("/admin/discounts/popup").then(fillPopupForm).catch(() => {});
+  const enabledBox = popupForm.querySelector("[name=promo_popup_enabled]");
+  const status = document.createElement("p");
+  status.className = "dsc-popup-status";
+  enabledBox.closest("label").after(status);
+  function paintStatus() {
+    const on = enabledBox.checked;
+    const n = active.filter((p) => p.promo_featured && p.is_active && Number(p.stock_qty) > 0).length;
+    status.classList.toggle("is-on", on && n > 0);
+    status.innerHTML = !on
+      ? "Pop-up është <b>JOAKTIV</b> – klientët nuk e shohin."
+      : n
+        ? `Pop-up është <b>AKTIV</b> në website me <b>${Math.min(n, 12)}</b> artikuj${n > 12 ? ` (shfaqen 12 me zbritjen më të madhe nga ${n})` : ""}. Shfaqet pas ${popupForm.querySelector("[name=promo_popup_delay]").value || 6} sekondash në Ballinë, Dyqan, Oferta, Kategori, Produkt dhe faqet e tjera (jo në Shportë/Checkout).`
+        : "Pop-up është aktiv, por <b>asnjë artikull</b> nuk është shënuar “Pop-up” – shëno të paktën një te Zbritjet aktive.";
+  }
+  api("/admin/discounts/popup").then((cfg) => { fillPopupForm(cfg); paintStatus(); }).catch(() => {});
+  enabledBox.addEventListener("change", () => popupForm.requestSubmit());
   popupForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = popupForm.querySelector("[type=submit]");
     btn.disabled = true;
     try {
       fillPopupForm(await api("/admin/discounts/popup", { method: "PUT", body: JSON.stringify(readPopupForm()) }));
+      paintStatus();
       const featured = active.filter((p) => p.promo_featured && p.is_active && Number(p.stock_qty) > 0).length;
       const on = readPopupForm().promo_popup_enabled === "1";
       showInlineToast(on
