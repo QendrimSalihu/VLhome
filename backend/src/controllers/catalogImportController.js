@@ -12,6 +12,8 @@ const uploadPath = z.string().regex(/^\/uploads\/[A-Za-z0-9._-]{1,200}$/);
 const importSchema = z.object({
   source,
   dry_run: z.boolean().optional().default(false),
+  // One import run sends several batches; the importer asks for the snapshot only before the first one.
+  backup: z.boolean().optional().default(true),
   categories: z
     .array(z.object({
         name: z.string().trim().min(1).max(80),
@@ -63,7 +65,7 @@ export const catalogImportController = {
       skus.add(p.sku);
     }
     // A real run is preceded by a consistent DB snapshot; the import only starts once it exists.
-    const backup = payload.dry_run ? null : await createDatabaseBackupNow(`para_importit_${payload.source}`);
+    const backup = payload.dry_run || !payload.backup ? null : await createDatabaseBackupNow(`para_importit_${payload.source}`);
     const report = await catalogImportRepository.apply({
       source: payload.source,
       categories: payload.categories,

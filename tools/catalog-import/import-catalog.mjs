@@ -16,7 +16,7 @@
   - Pictures are uploaded as they are (the server stores a resized WebP, never cropped); AVIF is converted to
     lossless PNG first because the upload endpoint does not accept AVIF.
   - Every run: dry run of the whole selection first; the real import only when something would change (the
-    server snapshots the DB before each batch it writes).
+    server snapshots the DB once, before the first batch it writes).
 */
 import fs from "node:fs";
 import path from "node:path";
@@ -227,18 +227,18 @@ async function main() {
     if (++done % 25 === 0) console.log(`  ${done}/${needImages.length}`);
   });
 
-  // Only batches with changes are sent (each real batch makes a DB snapshot first).
+  // Only batches with changes are sent; the server snapshots the DB once, before the first batch.
   const changedSkus = new Set([...dry.products.created.map((x) => x.sku), ...dry.products.updated.map((x) => x.sku)]);
   const toSend = rows.filter((r) => changedSkus.has(r.p.sku) || r.row.image_path);
   const totals = { created: 0, updated: 0, unchanged: 0, deactivated: 0, backups: [] };
   for (let i = 0; i < toSend.length; i += BATCH) {
     const batch = toSend.slice(i, i + BATCH);
-    const res = await api("POST", "/api/admin/catalog/import", { source: map.source, categories, products: batch.map((r) => r.row) });
+    const res = await api("POST", "/api/admin/catalog/import", { source: map.source, backup: i === 0, categories, products: batch.map((r) => r.row) });
     for (const k of ["created", "updated", "unchanged", "deactivated"]) totals[k] += res.products[k].length;
-    totals.backups.push(res.backup);
-    console.log(`Batch ${i / BATCH + 1}/${Math.ceil(toSend.length / BATCH)}: +${res.products.created.length} new, ${res.products.updated.length} updated, ${res.products.unchanged.length} unchanged (backup ${res.backup})`);
+    if (res.backup) totals.backups.push(res.backup);
+    console.log(`Batch ${i / BATCH + 1}/${Math.ceil(toSend.length / BATCH)}: +${res.products.created.length} new, ${res.products.updated.length} updated, ${res.products.unchanged.length} unchanged ${res.backup ? ` (backup ${res.backup})` : ""}`);
   }
-  console.log("DONE", JSON.stringify({ ...totals, backups: totals.backups.length }));
+  console.log("DONE", JSON.stringify(totals));
 }
 
 main().catch((error) => {
