@@ -135,8 +135,19 @@ async function pool(items, n, fn) {
 }
 
 // ---------- run ----------
-const email = process.env.VLERA_ADMIN_EMAIL, password = process.env.VLERA_ADMIN_PASSWORD;
-if (!email || !password) throw new Error("Set VLERA_ADMIN_EMAIL and VLERA_ADMIN_PASSWORD in the environment.");
+// Asks in the terminal when the environment has no login; the password is not echoed.
+async function ask(question, { hidden = false } = {}) {
+  const readline = await import("node:readline");
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  if (hidden) rl._writeToOutput = (s) => { if (s.startsWith(question)) process.stdout.write(question); };
+  const answer = await new Promise((resolve) => rl.question(question, resolve));
+  rl.close();
+  if (hidden) process.stdout.write("\n");
+  return answer.trim();
+}
+const email = process.env.VLERA_ADMIN_EMAIL || (await ask("Admin email: "));
+const password = process.env.VLERA_ADMIN_PASSWORD || (await ask("Admin password (hidden): ", { hidden: true }));
+if (!email || !password) throw new Error("Admin email and password are required.");
 await api("POST", "/api/admin/login", { email, password });
 
 const state = new Map((await api("GET", `/api/admin/catalog/state?source=${map.source}`)).items.map((r) => [r.source_sku, r]));
