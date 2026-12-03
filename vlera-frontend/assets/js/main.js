@@ -17,10 +17,9 @@ const ANALYTICS_VISITOR_KEY = "vlera_analytics_visitor";
 const PLACEHOLDER_PRODUCT = "./assets/placeholders/product.svg";
 const PLACEHOLDER_CATEGORY = "./assets/placeholders/category.svg";
 const LANG_KEY = "vlera_lang";
-// Shop currency comes from the server (settings.currency). The shop sells in Macedonian denars (MKD);
-// "EUR" is only used until the server has run its one-time EUR -> MKD migration.
+// The shop sells in Macedonian denars (MKD) only. EUR_TO_MKD converts carts saved before the switch.
 const EUR_TO_MKD = 61.5;
-const FREE_SHIPPING_THRESHOLD_FALLBACK = 75;
+const FREE_SHIPPING_THRESHOLD_FALLBACK = 4613;
 const CATEGORY_STEP = 8;
 const ADMIN_STEP = 10;
 const ORDER_STATUSES = ["Porosia e Pranuar", "Ne Transport", "E Dorezuar", "E Anuluar"];
@@ -580,28 +579,20 @@ function applyI18n() {
 }
 
 
-function shopCurrency() {
-  return state?.settings?.currency === "MKD" ? "MKD" : "EUR";
-}
-
 function currencyLabel() {
-  if (shopCurrency() !== "MKD") return "\u20AC";
   const lang = getLang();
   return lang === "mk" ? "\u0434\u0435\u043d" : lang === "en" ? "MKD" : "den";
 }
 
-// MKD: whole denars with a thousands dot ("1.415 den"); EUR (transition only): two decimals.
+// Whole denars with a thousands dot: "1.415 ден" (mk) / "1.415 den" (sq) / "1.415 MKD" (en).
 function money(v) {
-  const n = Number(v || 0);
-  if (shopCurrency() === "MKD") return `${Math.round(n).toLocaleString("de-DE")} ${currencyLabel()}`;
-  return `${n.toFixed(2)} ${currencyLabel()}`;
+  return `${Math.round(Number(v || 0)).toLocaleString("de-DE")} ${currencyLabel()}`;
 }
 
 // Price-filter chips: "under X" limits in the shop currency.
 function priceChipLimit(chip) {
-  const mkd = shopCurrency() === "MKD";
-  if (chip === "under25") return mkd ? 1500 : 25;
-  if (chip === "under50") return mkd ? 3000 : 50;
+  if (chip === "under25") return 1500;
+  if (chip === "under50") return 3000;
   return null;
 }
 
@@ -1248,7 +1239,7 @@ function getCart() {
       .filter((x) => x && Number.isFinite(Number(x.id)))
       .map((x) => {
         const item = { ...x, qty: Math.max(1, Number(x.qty || 1)), selected: x.selected !== false };
-        if (shopCurrency() === "MKD" && item.cur !== "MKD") {
+        if (item.cur !== "MKD") {
           item.price = Math.round(Number(item.price || 0) * EUR_TO_MKD);
           item.cur = "MKD";
         }
@@ -1472,7 +1463,7 @@ function addToCart(product) {
     found.stock_qty = stockQty;
     found.selected = true;
   }
-  else cart.push({ ...product, qty: 1, selected: true, cur: shopCurrency() });
+  else cart.push({ ...product, qty: 1, selected: true, cur: "MKD" });
   setCart(cart);
   animateCartIcon();
   showInlineToast(t("added_to_cart"), "success");
@@ -1726,7 +1717,7 @@ function bindAddButtons() {
         found.qty += 1;
         found.stock_qty = Number(product.stock_qty || 0);
       }
-      else cart.push({ ...product, qty: 1, cur: shopCurrency() });
+      else cart.push({ ...product, qty: 1, cur: "MKD" });
       setCart(cart);
       window.location.href = "checkout.html";
     };
