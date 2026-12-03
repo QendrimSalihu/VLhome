@@ -135,70 +135,77 @@ async function pool(items, n, fn) {
 }
 
 // ---------- run ----------
-// Asks in the terminal when the environment has no login; the password is not echoed.
-async function ask(question, { hidden = false } = {}) {
-  const readline = await import("node:readline");
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-  if (hidden) rl._writeToOutput = (s) => { if (s.startsWith(question)) process.stdout.write(question); };
-  const answer = await new Promise((resolve) => rl.question(question, resolve));
-  rl.close();
-  if (hidden) process.stdout.write("\n");
-  return answer.trim();
-}
-const email = process.env.VLERA_ADMIN_EMAIL || (await ask("Admin email: "));
-const password = process.env.VLERA_ADMIN_PASSWORD || (await ask("Admin password (hidden): ", { hidden: true }));
-if (!email || !password) throw new Error("Admin email and password are required.");
-await api("POST", "/api/admin/login", { email, password });
-
-const state = new Map((await api("GET", `/api/admin/catalog/state?source=${map.source}`)).items.map((r) => [r.source_sku, r]));
-const usedCategories = [...new Set(selected.map((p) => categoryOf.get(p.category_id)))];
-const rows = selected.map((p) => {
-  const cat = categoryOf.get(p.category_id);
-  if (!cat) throw new Error(`No VLERA category for supplier category ${p.category_id} (sku ${p.sku})`);
-  const files = imageFiles(p);
-  if (!files.length || files.some((f) => !fs.existsSync(f))) throw new Error(`Picture missing for ${p.sku}`);
-  const d = describe(p);
-  return {
-    p, files, sig: imageSig(files),
-    row: {
-      sku: p.sku, category: cat.name, title: namesSq[p.sku], title_mk: p.name,
-      description: d.sq, description_mk: d.mk, price: toEur(p.price_mkd), rating_value: map.rating_value,
-      stock_qty: p.in_stock ? 999 : 0, is_active: 1, is_new_arrival: p.is_new ? 1 : 0
-    }
-  };
-});
-const categories = usedCategories.map((c) => ({ name: c.name, name_mk: c.name_mk }));
-
-console.log(`Selected ${rows.length} articles, ${categories.length} categories, base ${BASE}${DRY ? " (DRY RUN)" : ""}`);
-const dry = await api("POST", "/api/admin/catalog/import", { source: map.source, dry_run: true, categories, products: rows.map((r) => r.row) });
-console.log(`Dry run: ${dry.products.created.length} new, ${dry.products.updated.length} updated, ${dry.products.unchanged.length} unchanged; new categories: ${dry.categories.created.join(", ") || "-"}`);
-for (const u of dry.products.updated.slice(0, 15)) console.log(`  would update ${u.sku} (id ${u.id}): ${u.fields.join(", ")}`);
-const pending = dry.products.created.length + dry.products.updated.length + dry.categories.created.length + dry.categories.updated.length;
-if (!DRY && !pending) console.log("Nothing to change: the site already matches the catalogue for this selection.");
-if (!DRY && pending) await runImport();
-
-async function runImport() {
-
-  // Pictures: only for new articles or when the files changed.
-  const needImages = rows.filter((r) => state.get(r.p.sku)?.source_image_sig !== r.sig);
-  console.log(`Uploading pictures for ${needImages.length} articles (${needImages.reduce((n, r) => n + r.files.length, 0)} files)...`);
-  let done = 0;
-  await pool(needImages, UPLOAD_CONCURRENCY, async (r) => {
-    const paths = [];
-    for (const f of r.files) paths.push(await upload(f));
-    r.row.image_path = paths[0];
-    r.row.gallery_paths = paths.slice(1);
-    r.row.image_sig = r.sig;
-    if (++done % 25 === 0) console.log(`  ${done}/${needImages.length}`);
-  });
-
-  const totals = { created: 0, updated: 0, unchanged: 0, deactivated: 0, backups: [] };
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH);
-    const res = await api("POST", "/api/admin/catalog/import", { source: map.source, categories, products: batch.map((r) => r.row) });
-    for (const k of ["created", "updated", "unchanged", "deactivated"]) totals[k] += res.products[k].length;
-    totals.backups.push(res.backup);
-    console.log(`Batch ${i / BATCH + 1}: +${res.products.created.length} new, ${res.products.updated.length} updated, ${res.products.unchanged.length} unchanged (backup ${res.backup})`);
+async function main() {
+  // Asks in the terminal when the environment has no login; the password is not echoed.
+  async function ask(question, { hidden = false } = {}) {
+    const readline = await import("node:readline");
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    if (hidden) rl._writeToOutput = (s) => { if (s.startsWith(question)) process.stdout.write(question); };
+    const answer = await new Promise((resolve) => rl.question(question, resolve));
+    rl.close();
+    if (hidden) process.stdout.write("\n");
+    return answer.trim();
   }
-  console.log("DONE", JSON.stringify(totals));
+  const email = process.env.VLERA_ADMIN_EMAIL || (await ask("Admin email: "));
+  const password = process.env.VLERA_ADMIN_PASSWORD || (await ask("Admin password (hidden): ", { hidden: true }));
+  if (!email || !password) throw new Error("Admin email and password are required.");
+  await api("POST", "/api/admin/login", { email, password });
+
+  const state = new Map((await api("GET", `/api/admin/catalog/state?source=${map.source}`)).items.map((r) => [r.source_sku, r]));
+  const usedCategories = [...new Set(selected.map((p) => categoryOf.get(p.category_id)))];
+  const rows = selected.map((p) => {
+    const cat = categoryOf.get(p.category_id);
+    if (!cat) throw new Error(`No VLERA category for supplier category ${p.category_id} (sku ${p.sku})`);
+    const files = imageFiles(p);
+    if (!files.length || files.some((f) => !fs.existsSync(f))) throw new Error(`Picture missing for ${p.sku}`);
+    const d = describe(p);
+    return {
+      p, files, sig: imageSig(files),
+      row: {
+        sku: p.sku, category: cat.name, title: namesSq[p.sku], title_mk: p.name,
+        description: d.sq, description_mk: d.mk, price: toEur(p.price_mkd), rating_value: map.rating_value,
+        stock_qty: p.in_stock ? 999 : 0, is_active: 1, is_new_arrival: p.is_new ? 1 : 0
+      }
+    };
+  });
+  const categories = usedCategories.map((c) => ({ name: c.name, name_mk: c.name_mk }));
+
+  console.log(`Selected ${rows.length} articles, ${categories.length} categories, base ${BASE}${DRY ? " (DRY RUN)" : ""}`);
+  const dry = await api("POST", "/api/admin/catalog/import", { source: map.source, dry_run: true, categories, products: rows.map((r) => r.row) });
+  console.log(`Dry run: ${dry.products.created.length} new, ${dry.products.updated.length} updated, ${dry.products.unchanged.length} unchanged; new categories: ${dry.categories.created.join(", ") || "-"}`);
+  for (const u of dry.products.updated.slice(0, 15)) console.log(`  would update ${u.sku} (id ${u.id}): ${u.fields.join(", ")}`);
+  const pending = dry.products.created.length + dry.products.updated.length + dry.categories.created.length + dry.categories.updated.length;
+  if (!DRY && !pending) console.log("Nothing to change: the site already matches the catalogue for this selection.");
+  if (!DRY && pending) await runImport();
+
+  async function runImport() {
+
+    // Pictures: only for new articles or when the files changed.
+    const needImages = rows.filter((r) => state.get(r.p.sku)?.source_image_sig !== r.sig);
+    console.log(`Uploading pictures for ${needImages.length} articles (${needImages.reduce((n, r) => n + r.files.length, 0)} files)...`);
+    let done = 0;
+    await pool(needImages, UPLOAD_CONCURRENCY, async (r) => {
+      const paths = [];
+      for (const f of r.files) paths.push(await upload(f));
+      r.row.image_path = paths[0];
+      r.row.gallery_paths = paths.slice(1);
+      r.row.image_sig = r.sig;
+      if (++done % 25 === 0) console.log(`  ${done}/${needImages.length}`);
+    });
+
+    const totals = { created: 0, updated: 0, unchanged: 0, deactivated: 0, backups: [] };
+    for (let i = 0; i < rows.length; i += BATCH) {
+      const batch = rows.slice(i, i + BATCH);
+      const res = await api("POST", "/api/admin/catalog/import", { source: map.source, categories, products: batch.map((r) => r.row) });
+      for (const k of ["created", "updated", "unchanged", "deactivated"]) totals[k] += res.products[k].length;
+      totals.backups.push(res.backup);
+      console.log(`Batch ${i / BATCH + 1}: +${res.products.created.length} new, ${res.products.updated.length} updated, ${res.products.unchanged.length} unchanged (backup ${res.backup})`);
+    }
+    console.log("DONE", JSON.stringify(totals));
+  }
 }
+
+main().catch((error) => {
+  console.error(`IMPORT STOPPED: ${error.message}`);
+  process.exitCode = 1;
+});
