@@ -3849,3 +3849,13 @@ html.wb-lock,html.wb-lock body{overflow:hidden}
 .wb-admin-image .wb-remove-image input,.wb-switch input{width:18px!important;height:18px;min-width:0;flex:none;margin:0;padding:0;accent-color:var(--brand)}
 .wb-admin-actions{display:flex;gap:10px;flex-wrap:wrap}
 @media (max-width:760px){.wb-admin-grid{grid-template-columns:1fr}.wb-admin-image{grid-template-columns:1fr}}
+
+/* Supplier-catalogue products: show the whole picture (no cropping), centred on white. */
+.product-media--contain img{
+  object-fit:contain;
+  padding:10px;
+  background:#ffffff;
+}
+
+/* Product descriptions keep their line breaks (one fact per line). */
+#product-description{white-space:pre-line}

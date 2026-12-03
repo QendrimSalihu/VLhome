@@ -19,6 +19,7 @@ import whatsappMessageRoutes from "./routes/whatsappMessageRoutes.js";
 import settingRoutes from "./routes/settingRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import mediaRoutes from "./routes/mediaRoutes.js";
+import catalogImportRoutes from "./routes/catalogImportRoutes.js";
 import { orderController } from "./controllers/orderController.js";
 import { asyncHandler } from "./middleware/asyncHandler.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
@@ -124,6 +125,7 @@ app.use("/api/contacts", contactRoutes);
 app.use("/api/site-analytics", siteAnalyticsRoutes);
 app.use("/api/whatsapp-messages", whatsappMessageRoutes);
 app.use("/api/settings", settingRoutes);
+app.use("/api/admin/catalog", catalogImportRoutes);
 app.use("/api/admin", adminRoutes);
 
 app.use(notFound);

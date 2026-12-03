@@ -205,6 +205,20 @@ function getLang() {
   return "sq";
 }
 
+// Product and category names in the shop language. Macedonian texts (title_mk, name_mk) are used once the
+// site runs in Macedonian; until then, and whenever a Macedonian text is missing, the Albanian one is shown.
+function productTitle(product) {
+  return (getLang() === "mk" && String(product?.title_mk || "").trim()) || String(product?.title || "");
+}
+
+function categoryLabel(category) {
+  return (getLang() === "mk" && String(category?.name_mk || "").trim()) || String(category?.name || "");
+}
+
+function productCategoryLabel(product) {
+  return (getLang() === "mk" && String(product?.category_name_mk || "").trim()) || String(product?.category_name || "");
+}
+
 function setLang(lang) {
   localStorage.removeItem(LANG_KEY);
   document.documentElement.lang = "sq";
@@ -1454,7 +1468,7 @@ function toggleCartSelect(id) {
 }
 
 function categoryCard(category) {
-  const safeName = escapeHtml(category?.name || "");
+  const safeName = escapeHtml(categoryLabel(category));
   const safeDesc = escapeHtml(category?.description || t("click_category_products"));
   const safeImage = escapeHtml(toImageUrl(category?.image_path) || PLACEHOLDER_CATEGORY);
   const safeCategoryFallback = escapeHtml(PLACEHOLDER_CATEGORY);
@@ -1538,8 +1552,10 @@ function productCard(product) {
     : (hasDiscount ? (isMk ? "Ogranichena ponuda" : "Oferte e limituar") : (isMk ? "Premium izbor" : "Zgjedhje Premium"));
   const safeBenefit = escapeHtml(benefitText);
   const disabledAttr = isInStock ? "" : "disabled";
-  const safeTitle = escapeHtml(product?.title || "");
+  const safeTitle = escapeHtml(productTitle(product));
   const cardImage = productCardImage(product?.image_path);
+  // Supplier-catalogue pictures are shown whole (object-fit: contain), never cropped.
+  const mediaClass = product?.source ? "product-media product-media--contain" : "product-media";
   const safeImage = escapeHtml(cardImage.src);
   const imageExtra = cardImage.srcset
     ? ` srcset="${escapeHtml(cardImage.srcset)}" sizes="(max-width: 760px) 50vw, (max-width: 1200px) 33vw, 300px" data-fallback="${escapeHtml(cardImage.fallback)}"`
@@ -1557,7 +1573,7 @@ function productCard(product) {
   const mediaBadges = statusBadges.length ? `<div class="product-badges">${statusBadges.join("")}</div>` : "";
   return `
     <article class="product-card">
-      <div class="product-media">
+      <div class="${mediaClass}">
         <a class="product-media-link" href="product.html?id=${productId}">
           <img src="${safeImage}"${imageExtra} alt="${safeTitle}" loading="lazy" decoding="async" width="900" height="900" onerror="productImageFallback(this)">
         </a>
@@ -2021,7 +2037,7 @@ function populateSelects() {
     state.categories.forEach((c) => {
       const opt = document.createElement("option");
       opt.value = String(c.name || "");
-      opt.textContent = String(c.name || "");
+      opt.textContent = categoryLabel(c);
       shopSelect.appendChild(opt);
     });
     if (state.categories.some((c) => c.name === current)) {
@@ -2046,7 +2062,7 @@ function populateSelects() {
     state.categories.forEach((c) => {
       const opt = document.createElement("option");
       opt.value = String(c.id ?? "");
-      opt.textContent = String(c.name || "");
+      opt.textContent = categoryLabel(c);
       adminProductSelect.appendChild(opt);
     });
     if (state.categories.some((c) => String(c.id) === String(current))) adminProductSelect.value = current;
@@ -2062,7 +2078,7 @@ function populateSelects() {
     state.categories.forEach((c) => {
       const opt = document.createElement("option");
       opt.value = String(c.id ?? "");
-      opt.textContent = String(c.name || "");
+      opt.textContent = categoryLabel(c);
       adminCategoryProfile.appendChild(opt);
     });
     if (state.categories.some((c) => String(c.id) === String(current))) adminCategoryProfile.value = current;
@@ -2098,7 +2114,7 @@ function renderProductDetails() {
   const hasDiscount = Number(product.discount_price || 0) > 0 && Number(product.discount_price) < Number(product.price);
   const price = hasDiscount ? Number(product.discount_price) : Number(product.price);
   const percent = hasDiscount ? Math.round(((Number(product.price) - Number(product.discount_price)) / Number(product.price)) * 100) : 0;
-  titleEl.textContent = product.title;
+  titleEl.textContent = productTitle(product);
   const img = document.querySelector("#product-image");
   const gallery = document.querySelector("#product-gallery");
   const allImages = [toImageUrl(product.image_path) || PLACEHOLDER_PRODUCT, ...((product.gallery_paths || []).map((x) => toImageUrl(x)).filter(Boolean))]
@@ -2106,7 +2122,7 @@ function renderProductDetails() {
     .filter((src, index, arr) => arr.indexOf(src) === index);
   if (img) img.src = allImages[0] || PLACEHOLDER_PRODUCT;
   if (gallery) {
-    const safeProductTitle = escapeHtml(product?.title || "");
+    const safeProductTitle = escapeHtml(productTitle(product));
     gallery.innerHTML = allImages
       .map(
         (src, index) => {
@@ -2134,7 +2150,7 @@ function renderProductDetails() {
       : `<span class="price-current">${money(price)}</span>`;
   }
   const catEl = document.querySelector("#product-category");
-  if (catEl) catEl.textContent = product.category_name || (getLang() === "mk" ? "Pa kategori" : "Pa kategori");
+  if (catEl) catEl.textContent = productCategoryLabel(product) || (getLang() === "mk" ? "Bez kategorija" : "Pa kategori");
   const descEl = document.querySelector("#product-description");
   if (descEl) descEl.textContent = product.description || (getLang() === "mk" ? "Produkt premium per kuzhine dhe dekor." : "Produkt premium per kuzhine dhe dekor.");
   const setPersonsEl = document.querySelector("#product-set-persons");
@@ -2309,7 +2325,7 @@ function renderAdminProducts() {
           ${Number(p.is_new_arrival) === 1 ? `<span class="badge">New</span>` : ""}
           ${Number(p.is_best_seller) === 1 ? `<span class="badge">Best</span>` : ""}
           ${Number(p.sold_count || 0) > 0 ? `<span class="badge">${Number(p.sold_count)} sold</span>` : ""}
-          ${Number(p.rating_value || 0) > 0 ? `<span class="badge">${Number(p.rating_value).toFixed(1)} ?</span>` : ""}
+          ${Number(p.rating_value || 0) > 0 ? `<span class="badge">${Number(p.rating_value).toFixed(1)} ★</span>` : ""}
           ${Number(p.is_active || 0) === 1 ? `<span class="badge">Active</span>` : `<span class="badge" style="background:#fce7e7;color:#8a1221">Hidden</span>`}
         </td>
         <td class="admin-row-actions">
@@ -2922,10 +2938,10 @@ function bootSearchForms() {
           const price = hasDiscount ? Number(p.discount_price) : Number(p.price);
           return `
             <div class="search-suggest-item" data-search-go="product.html?id=${p.id}">
-              <img src="${toImageUrl(p.image_path) || PLACEHOLDER_PRODUCT}" alt="${escapeHtml(p.title)}" loading="lazy" decoding="async" width="56" height="56">
+              <img src="${toImageUrl(p.image_path) || PLACEHOLDER_PRODUCT}" alt="${escapeHtml(productTitle(p))}" loading="lazy" decoding="async" width="56" height="56">
               <div class="search-suggest-text">
-                <span class="search-suggest-title">${escapeHtml(p.title)}</span>
-                <span class="search-suggest-sub">${escapeHtml(p.category_name || (mk ? "Kategori" : "Kategori"))}</span>
+                <span class="search-suggest-title">${escapeHtml(productTitle(p))}</span>
+                <span class="search-suggest-sub">${escapeHtml(productCategoryLabel(p) || (mk ? "Kategorija" : "Kategori"))}</span>
               </div>
               <span class="search-suggest-price">${money(price)}</span>
             </div>

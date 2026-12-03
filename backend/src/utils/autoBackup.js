@@ -63,6 +63,18 @@ async function createConsistentSqliteSnapshot(sourceDbPath, targetDbPath) {
   }
 }
 
+// Same snapshot as createDatabaseBackup, but awaited: callers (e.g. the catalogue import) only
+// write after the backup file exists, and get its name back to report how to restore.
+export async function createDatabaseBackupNow(reason = "manual") {
+  const dbFile = getResolvedDbPath();
+  const backupDir = path.resolve(path.dirname(dbFile), "backups");
+  fs.mkdirSync(backupDir, { recursive: true });
+  const fileName = `vlera-${stamp()}-${safeReason(reason)}.sqlite`;
+  await createConsistentSqliteSnapshot(dbFile, path.join(backupDir, fileName));
+  maybeApplyBackupRetention(backupDir, { keepDays: 30 });
+  return fileName;
+}
+
 export function createDatabaseBackup(reason = "auto-change") {
   void (async () => {
     const dbFile = getResolvedDbPath();

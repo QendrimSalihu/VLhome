@@ -136,11 +136,20 @@ export async function initDatabase() {
   if (!hasProductCol("gallery_paths")) await db.exec("ALTER TABLE products ADD COLUMN gallery_paths TEXT DEFAULT '[]'");
   if (!hasProductCol("set_persons")) await db.exec("ALTER TABLE products ADD COLUMN set_persons INTEGER");
   if (!hasProductCol("rating_value")) await db.exec("ALTER TABLE products ADD COLUMN rating_value REAL");
+  // Macedonian texts (the shop's main language once the site is translated; `title`/`description` stay Albanian).
+  if (!hasProductCol("title_mk")) await db.exec("ALTER TABLE products ADD COLUMN title_mk TEXT DEFAULT ''");
+  if (!hasProductCol("description_mk")) await db.exec("ALTER TABLE products ADD COLUMN description_mk TEXT DEFAULT ''");
+  // Products imported from a supplier catalogue: source + article number make re-imports idempotent,
+  // the image signature lets a re-import skip pictures that did not change.
+  if (!hasProductCol("source")) await db.exec("ALTER TABLE products ADD COLUMN source TEXT DEFAULT NULL");
+  if (!hasProductCol("source_sku")) await db.exec("ALTER TABLE products ADD COLUMN source_sku TEXT DEFAULT NULL");
+  if (!hasProductCol("source_image_sig")) await db.exec("ALTER TABLE products ADD COLUMN source_image_sig TEXT DEFAULT NULL");
 
   const categoryCols = await db.all("PRAGMA table_info(categories)");
   const hasCategoryCol = (name) => categoryCols.some((c) => c.name === name);
   if (!hasCategoryCol("slug")) await db.exec("ALTER TABLE categories ADD COLUMN slug TEXT DEFAULT ''");
   if (!hasCategoryCol("sort_order")) await db.exec("ALTER TABLE categories ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0");
+  if (!hasCategoryCol("name_mk")) await db.exec("ALTER TABLE categories ADD COLUMN name_mk TEXT DEFAULT ''");
 
   const orderCols = await db.all("PRAGMA table_info(orders)");
   const hasOrderCol = (name) => orderCols.some((c) => c.name === name);
@@ -189,6 +198,7 @@ export async function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_products_active_price_id ON products(is_active, price, id DESC);
     CREATE INDEX IF NOT EXISTS idx_products_title_nocase ON products(title COLLATE NOCASE);
     CREATE INDEX IF NOT EXISTS idx_products_stock_qty ON products(stock_qty);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_products_source_sku ON products(source, source_sku) WHERE source_sku IS NOT NULL;
 
     CREATE INDEX IF NOT EXISTS idx_categories_name_nocase ON categories(name COLLATE NOCASE);
     CREATE INDEX IF NOT EXISTS idx_categories_sort_order ON categories(sort_order, id ASC);
