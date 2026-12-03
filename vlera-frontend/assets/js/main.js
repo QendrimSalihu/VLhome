@@ -17,7 +17,9 @@ const ANALYTICS_VISITOR_KEY = "vlera_analytics_visitor";
 const PLACEHOLDER_PRODUCT = "./assets/placeholders/product.svg";
 const PLACEHOLDER_CATEGORY = "./assets/placeholders/category.svg";
 const LANG_KEY = "vlera_lang";
-const EURO_SYMBOL = "\u20AC";
+// Shop currency comes from the server (settings.currency). The shop sells in Macedonian denars (MKD);
+// "EUR" is only used until the server has run its one-time EUR -> MKD migration.
+const EUR_TO_MKD = 61.5;
 const FREE_SHIPPING_THRESHOLD_FALLBACK = 75;
 const CATEGORY_STEP = 8;
 const ADMIN_STEP = 10;
@@ -470,7 +472,7 @@ function ensureTrustBar() {
   bar.innerHTML = `
     <div class="container trust-inline-inner">
       <span class="trust-pill" id="trust-cash-label">Vetem Cash ne Dorezim</span>
-      <span class="trust-pill" id="trust-free-label">Poste falas mbi ${freeShippingThreshold()} ${EURO_SYMBOL}</span>
+      <span class="trust-pill" id="trust-free-label">Poste falas mbi ${money(freeShippingThreshold())}</span>
     </div>
   `;
   header.insertAdjacentElement("afterend", bar);
@@ -555,7 +557,7 @@ function applyI18n() {
     setText("#checkout-form [name='deliveryZone'] option[value='']", t("choose_zone"));
     setText("#checkout-form button[type='submit']", mk ? "Potvrdi naracka" : "Konfirmo porosine");
     setText("#checkout-trust-cash", mk ? "Samo kesh pri dostava" : "Vetem Cash ne Dorezim");
-    setText("#checkout-trust-free", mk ? ("Besplatna posta nad " + freeShippingThreshold() + " " + EURO_SYMBOL) : ("Poste falas mbi " + freeShippingThreshold() + " " + EURO_SYMBOL));
+    setText("#checkout-trust-free", mk ? ("Besplatna posta nad " + money(freeShippingThreshold())) : ("Poste falas mbi " + money(freeShippingThreshold())));
   }
   if (page === "track-order.html") {
     setText(".topbar", mk ? "📦 Porosia Ime" : "📦 Porosia Ime");
@@ -574,12 +576,47 @@ function applyI18n() {
     setText("#i18n-shipping-title", mk ? "Trosoci za dostava" : "Tarifat e Dergeses");
   }
   setText("#trust-cash-label", mk ? "Samo cash pri dostava" : "Vetem Cash ne Dorezim");
-  setText("#trust-free-label", mk ? ("Besplatna posta nad " + freeShippingThreshold() + " " + EURO_SYMBOL) : ("Poste falas mbi " + freeShippingThreshold() + " " + EURO_SYMBOL));
+  setText("#trust-free-label", mk ? ("Besplatna posta nad " + money(freeShippingThreshold())) : ("Poste falas mbi " + money(freeShippingThreshold())));
 }
 
 
+function shopCurrency() {
+  return state?.settings?.currency === "MKD" ? "MKD" : "EUR";
+}
+
+function currencyLabel() {
+  if (shopCurrency() !== "MKD") return "\u20AC";
+  const lang = getLang();
+  return lang === "mk" ? "\u0434\u0435\u043d" : lang === "en" ? "MKD" : "den";
+}
+
+// MKD: whole denars with a thousands dot ("1.415 den"); EUR (transition only): two decimals.
 function money(v) {
-  return `${Number(v || 0).toFixed(2)} ${EURO_SYMBOL}`;
+  const n = Number(v || 0);
+  if (shopCurrency() === "MKD") return `${Math.round(n).toLocaleString("de-DE")} ${currencyLabel()}`;
+  return `${n.toFixed(2)} ${currencyLabel()}`;
+}
+
+// Price-filter chips: "under X" limits in the shop currency.
+function priceChipLimit(chip) {
+  const mkd = shopCurrency() === "MKD";
+  if (chip === "under25") return mkd ? 1500 : 25;
+  if (chip === "under50") return mkd ? 3000 : 50;
+  return null;
+}
+
+// Texts that contain amounts: free-shipping threshold, delivery fees on the home page, price chips.
+function renderCurrencyTexts() {
+  document.querySelectorAll("[data-free-shipping-amount]").forEach((el) => { el.textContent = money(freeShippingThreshold()); });
+  document.querySelectorAll("[data-zone-fee]").forEach((el) => {
+    const zone = (state.deliveryZones || []).find((z) => z.slug === el.dataset.zoneFee);
+    if (zone) el.textContent = money(zone.fee);
+  });
+  document.querySelectorAll("[data-shop-chip='under25'], [data-shop-chip='under50']").forEach((btn) => {
+    const lang = getLang();
+    const prefix = lang === "mk" ? "\u041f\u043e\u0434" : lang === "en" ? "Under" : "N\u00ebn";
+    btn.textContent = `${prefix} ${money(priceChipLimit(btn.dataset.shopChip))}`;
+  });
 }
 
 function fmtSkopjeDate(value) {
@@ -1209,11 +1246,14 @@ function getCart() {
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((x) => x && Number.isFinite(Number(x.id)))
-      .map((x) => ({
-        ...x,
-        qty: Math.max(1, Number(x.qty || 1)),
-        selected: x.selected !== false
-      }));
+      .map((x) => {
+        const item = { ...x, qty: Math.max(1, Number(x.qty || 1)), selected: x.selected !== false };
+        if (shopCurrency() === "MKD" && item.cur !== "MKD") {
+          item.price = Math.round(Number(item.price || 0) * EUR_TO_MKD);
+          item.cur = "MKD";
+        }
+        return item;
+      });
   };
   try {
     const primary = read(CART_KEY);
@@ -1432,7 +1472,7 @@ function addToCart(product) {
     found.stock_qty = stockQty;
     found.selected = true;
   }
-  else cart.push({ ...product, qty: 1, selected: true });
+  else cart.push({ ...product, qty: 1, selected: true, cur: shopCurrency() });
   setCart(cart);
   animateCartIcon();
   showInlineToast(t("added_to_cart"), "success");
@@ -1686,7 +1726,7 @@ function bindAddButtons() {
         found.qty += 1;
         found.stock_qty = Number(product.stock_qty || 0);
       }
-      else cart.push({ ...product, qty: 1 });
+      else cart.push({ ...product, qty: 1, cur: shopCurrency() });
       setCart(cart);
       window.location.href = "checkout.html";
     };
@@ -2252,7 +2292,7 @@ function renderCartBlocks() {
     const remain = Math.max(0, freeShippingThreshold() - subtotal);
     freeShippingHint.textContent =
       remain <= 0
-        ? (getLang() === "mk" ? "Postata e besplatna za ovaa naracka." : `Posta falas per porosi mbi ${freeShippingThreshold()} ${EURO_SYMBOL}.`)
+        ? (getLang() === "mk" ? "Postata e besplatna za ovaa naracka." : `Posta falas per porosi mbi ${money(freeShippingThreshold())}.`)
         : (getLang() === "mk"
             ? `Uste ${money(remain)} do besplatna posta.`
             : `Edhe ${money(remain)} per poste falas.`);
@@ -2773,7 +2813,7 @@ async function loadCoreData() {
 
     const needsCategories = adminMode || page === "index" || page === "categories" || page === "shop";
     const needsSlides = adminMode || page === "index";
-    const needsDeliveryZones = adminMode || page === "checkout";
+    const needsDeliveryZones = adminMode || page === "checkout" || page === "index";
 
     const baseTasks = [loadSettingsData()];
     if (needsCategories) {
@@ -3382,8 +3422,8 @@ function bootShopFilters() {
       let active = false;
       if (chip === "top") active = !!state.shopFilters.topSoldOnly;
       if (chip === "new") active = !!state.shopFilters.newOnly;
-      if (chip === "under25") active = String(state.shopFilters.maxPrice) === "25" && String(state.shopFilters.minPrice || "") === "";
-      if (chip === "under50") active = String(state.shopFilters.maxPrice) === "50" && String(state.shopFilters.minPrice || "") === "";
+      if (chip === "under25") active = String(state.shopFilters.maxPrice) === String(priceChipLimit("under25")) && String(state.shopFilters.minPrice || "") === "";
+      if (chip === "under50") active = String(state.shopFilters.maxPrice) === String(priceChipLimit("under50")) && String(state.shopFilters.minPrice || "") === "";
       if (chip === "discount") active = !!state.shopFilters.discountOnly;
       btn.classList.toggle("active", active);
     });
@@ -3407,19 +3447,21 @@ function bootShopFilters() {
     if (chip === "top" && topSoldOnly) topSoldOnly.checked = !topSoldOnly.checked;
     if (chip === "new" && newOnly) newOnly.checked = !newOnly.checked;
     if (chip === "under25" && maxPrice) {
-      if (String(maxPrice.value || "") === "25" && String(minPrice?.value || "") === "") {
+      const limit = String(priceChipLimit("under25"));
+      if (String(maxPrice.value || "") === limit && String(minPrice?.value || "") === "") {
         maxPrice.value = "";
       } else {
         if (minPrice) minPrice.value = "";
-        maxPrice.value = "25";
+        maxPrice.value = limit;
       }
     }
     if (chip === "under50" && maxPrice) {
-      if (String(maxPrice.value || "") === "50" && String(minPrice?.value || "") === "") {
+      const limit = String(priceChipLimit("under50"));
+      if (String(maxPrice.value || "") === limit && String(minPrice?.value || "") === "") {
         maxPrice.value = "";
       } else {
         if (minPrice) minPrice.value = "";
-        maxPrice.value = "50";
+        maxPrice.value = limit;
       }
     }
     if (chip === "discount") {
@@ -4356,6 +4398,7 @@ function prepareAdminTablesForMobile() {
 }
 
 function rerenderAll() {
+  renderCurrencyTexts();
   renderHeroSlides();
   populateSelects();
   populateDeliveryZones();

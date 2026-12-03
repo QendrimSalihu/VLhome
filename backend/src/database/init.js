@@ -1,7 +1,9 @@
 import { getDb } from "./connection.js";
+import { migrateCurrencyToMkd } from "./currencyMigration.js";
 
 export async function initDatabase() {
   const db = await getDb();
+  const freshDatabase = !(await db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'products'"));
   await db.exec("PRAGMA foreign_keys = ON");
   await db.exec("PRAGMA journal_mode = WAL");
 
@@ -20,7 +22,7 @@ export async function initDatabase() {
       name TEXT NOT NULL UNIQUE,
       slug TEXT NOT NULL UNIQUE,
       fee REAL NOT NULL DEFAULT 0,
-      currency_symbol TEXT NOT NULL DEFAULT 'EUR',
+      currency_symbol TEXT NOT NULL DEFAULT 'MKD',
       is_active INTEGER NOT NULL DEFAULT 1,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -143,12 +145,15 @@ export async function initDatabase() {
   // the image signature lets a re-import skip pictures that did not change.
   if (!hasProductCol("source")) await db.exec("ALTER TABLE products ADD COLUMN source TEXT DEFAULT NULL");
   if (!hasProductCol("source_sku")) await db.exec("ALTER TABLE products ADD COLUMN source_sku TEXT DEFAULT NULL");
+  if (!hasProductCol("title_en")) await db.exec("ALTER TABLE products ADD COLUMN title_en TEXT DEFAULT ''");
+  if (!hasProductCol("description_en")) await db.exec("ALTER TABLE products ADD COLUMN description_en TEXT DEFAULT ''");
   if (!hasProductCol("source_image_sig")) await db.exec("ALTER TABLE products ADD COLUMN source_image_sig TEXT DEFAULT NULL");
 
   const categoryCols = await db.all("PRAGMA table_info(categories)");
   const hasCategoryCol = (name) => categoryCols.some((c) => c.name === name);
   if (!hasCategoryCol("slug")) await db.exec("ALTER TABLE categories ADD COLUMN slug TEXT DEFAULT ''");
   if (!hasCategoryCol("sort_order")) await db.exec("ALTER TABLE categories ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0");
+  if (!hasCategoryCol("name_en")) await db.exec("ALTER TABLE categories ADD COLUMN name_en TEXT DEFAULT ''");
   if (!hasCategoryCol("name_mk")) await db.exec("ALTER TABLE categories ADD COLUMN name_mk TEXT DEFAULT ''");
 
   const orderCols = await db.all("PRAGMA table_info(orders)");
@@ -156,6 +161,12 @@ export async function initDatabase() {
   if (!hasOrderCol("tracking_code")) await db.exec("ALTER TABLE orders ADD COLUMN tracking_code TEXT");
   if (!hasOrderCol("delivery_zone")) await db.exec("ALTER TABLE orders ADD COLUMN delivery_zone TEXT DEFAULT ''");
   if (!hasOrderCol("delivery_fee")) await db.exec("ALTER TABLE orders ADD COLUMN delivery_fee REAL DEFAULT 0");
+  // Amounts paid in EUR before the shop switched to MKD (see currencyMigration.js).
+  if (!hasOrderCol("total_eur")) await db.exec("ALTER TABLE orders ADD COLUMN total_eur REAL DEFAULT NULL");
+  if (!hasOrderCol("delivery_fee_eur")) await db.exec("ALTER TABLE orders ADD COLUMN delivery_fee_eur REAL DEFAULT NULL");
+  const orderItemCols = await db.all("PRAGMA table_info(order_items)");
+  if (!orderItemCols.some((c) => c.name === "price_eur")) await db.exec("ALTER TABLE order_items ADD COLUMN price_eur REAL DEFAULT NULL");
+  if (!orderItemCols.some((c) => c.name === "total_eur")) await db.exec("ALTER TABLE order_items ADD COLUMN total_eur REAL DEFAULT NULL");
   if (!hasOrderCol("delivery_zone_id")) await db.exec("ALTER TABLE orders ADD COLUMN delivery_zone_id INTEGER");
   await db.run(`
     UPDATE orders
@@ -251,9 +262,10 @@ export async function initDatabase() {
   }
 
   const defaultZones = [
-    { name: "Maqedoni", slug: "macedonia", fee: 2.44, currency_symbol: "EUR", sort_order: 1 },
-    { name: "Kosove", slug: "kosove", fee: 5.5, currency_symbol: "EUR", sort_order: 2 },
-    { name: "Shqiperi", slug: "shqiperi", fee: 8, currency_symbol: "EUR", sort_order: 3 }
+    // Fees in MKD (fresh database only; existing zones are managed in the admin panel).
+    { name: "Maqedoni", slug: "macedonia", fee: 150, currency_symbol: "MKD", sort_order: 1 },
+    { name: "Kosove", slug: "kosove", fee: 338, currency_symbol: "MKD", sort_order: 2 },
+    { name: "Shqiperi", slug: "shqiperi", fee: 492, currency_symbol: "MKD", sort_order: 3 }
   ];
   const seedZones = await isTableEmpty("delivery_zones");
   for (const zone of seedZones ? defaultZones : []) {
@@ -265,18 +277,15 @@ export async function initDatabase() {
   }
 
   await db.run("DELETE FROM delivery_zones WHERE slug = 'maqedoni'");
-  await db.run("UPDATE delivery_zones SET name = 'Maqedoni', currency_symbol = 'EUR' WHERE slug = 'macedonia'");
+  await db.run("UPDATE delivery_zones SET name = 'Maqedoni' WHERE slug = 'macedonia'");
   await db.run("UPDATE delivery_zones SET is_active = 0 WHERE slug IN ('bujanoc', 'bujanovac')");
-  await db.run("UPDATE delivery_zones SET fee = 5.5, currency_symbol = 'EUR' WHERE slug = 'kosove'");
-  await db.run("UPDATE delivery_zones SET fee = 8, currency_symbol = 'EUR' WHERE slug = 'shqiperi'");
-  await db.run("UPDATE delivery_zones SET currency_symbol = 'EUR' WHERE currency_symbol <> 'EUR'");
 
   const defaultSettings = [
     ["store_name", "VLERA Luxury Home"],
     ["phone", "075465888"],
     ["email", "vlerahomemk@gmail.com"],
     ["instagram_url", "https://www.instagram.com/vlerahomee?igsh=dDBudTY5dmwyM240"],
-    ["free_shipping_threshold", "75"]
+    ["free_shipping_threshold", "4613"] // MKD (fresh database only)
   ];
   for (const [key, value] of defaultSettings) {
     await db.run("INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)", [key, value]);
@@ -437,6 +446,8 @@ export async function initDatabase() {
     FROM app_settings s
     ORDER BY s.key ASC;
   `);
+
+  await migrateCurrencyToMkd(db, { freshDatabase });
 }
 
 if (process.argv[1] && process.argv[1].endsWith("init.js")) {

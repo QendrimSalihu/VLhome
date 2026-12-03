@@ -37,7 +37,7 @@ export const catalogImportRepository = {
   async state(source) {
     const db = await getDb();
     const rows = await db.all(
-      `SELECT p.id, p.source_sku, p.source_image_sig, p.image_path, p.gallery_paths, p.title, p.title_mk,
+      `SELECT p.id, p.source_sku, p.source_image_sig, p.image_path, p.gallery_paths, p.title, p.title_mk, p.title_en,
               p.price, p.stock_qty, p.is_active, p.rating_value, c.name AS category_name
        FROM products p JOIN categories c ON c.id = p.category_id
        WHERE p.source = ? AND p.source_sku IS NOT NULL
@@ -57,19 +57,24 @@ export const catalogImportRepository = {
       // 1. Categories: matched by (Albanian) name; an existing one only gets its Macedonian name filled in.
       const categoryIds = new Map();
       for (const cat of categories) {
-        const existing = await db.get("SELECT id, name_mk FROM categories WHERE name = ?", [cat.name]);
+        const existing = await db.get("SELECT id, name_mk, name_en FROM categories WHERE name = ?", [cat.name]);
         if (existing) {
-          if (cat.name_mk && !String(existing.name_mk || "").trim()) {
-            await db.run("UPDATE categories SET name_mk = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [cat.name_mk, existing.id]);
+          const fillMk = cat.name_mk && !String(existing.name_mk || "").trim();
+          const fillEn = cat.name_en && !String(existing.name_en || "").trim();
+          if (fillMk || fillEn) {
+            await db.run(
+              "UPDATE categories SET name_mk = ?, name_en = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+              [fillMk ? cat.name_mk : existing.name_mk || "", fillEn ? cat.name_en : existing.name_en || "", existing.id]
+            );
             report.categories.updated.push(cat.name);
           }
           categoryIds.set(cat.name, existing.id);
         } else {
           const maxSort = await db.get("SELECT COALESCE(MAX(sort_order), 0) AS n FROM categories");
           const result = await db.run(
-            `INSERT INTO categories (name, name_mk, description, image_path, slug, sort_order, updated_at)
-             VALUES (?, ?, '', '', ?, ?, CURRENT_TIMESTAMP)`,
-            [cat.name, cat.name_mk || "", slugify(cat.name), Number(maxSort.n) + 1]
+            `INSERT INTO categories (name, name_mk, name_en, description, image_path, slug, sort_order, updated_at)
+             VALUES (?, ?, ?, '', '', ?, ?, CURRENT_TIMESTAMP)`,
+            [cat.name, cat.name_mk || "", cat.name_en || "", slugify(cat.name), Number(maxSort.n) + 1]
           );
           categoryIds.set(cat.name, result.lastID);
           report.categories.created.push(cat.name);
@@ -91,12 +96,12 @@ export const catalogImportRepository = {
 
         if (!current) {
           const result = await db.run(
-            `INSERT INTO products (category_id, title, title_mk, price, discount_price, rating_value, description, description_mk,
-                                   image_path, gallery_paths, is_new_arrival, is_best_seller, sold_count, stock_qty, set_persons,
+            `INSERT INTO products (category_id, title, title_mk, title_en, price, discount_price, rating_value, description, description_mk,
+                                   description_en, image_path, gallery_paths, is_new_arrival, is_best_seller, sold_count, stock_qty, set_persons,
                                    is_active, source, source_sku, source_image_sig, updated_at)
-             VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, 0, ?, NULL, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+             VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, NULL, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
             [
-              categoryId, p.title, p.title_mk, p.price, p.rating_value, p.description, p.description_mk,
+              categoryId, p.title, p.title_mk, p.title_en, p.price, p.rating_value, p.description, p.description_mk, p.description_en,
               hasImages ? p.image_path : "", JSON.stringify(hasImages ? p.gallery_paths : []),
               p.is_new_arrival, p.stock_qty, p.is_active, source, p.sku, hasImages ? p.image_sig : null
             ]
@@ -109,8 +114,10 @@ export const catalogImportRepository = {
           category_id: categoryId,
           title: p.title,
           title_mk: p.title_mk,
+          title_en: p.title_en,
           description: p.description,
           description_mk: p.description_mk,
+          description_en: p.description_en,
           price: p.price,
           stock_qty: p.stock_qty,
           image_path: hasImages ? p.image_path : current.image_path,
@@ -129,11 +136,11 @@ export const catalogImportRepository = {
         }
         await db.run(
           `UPDATE products
-           SET category_id = ?, title = ?, title_mk = ?, description = ?, description_mk = ?, price = ?, stock_qty = ?,
+           SET category_id = ?, title = ?, title_mk = ?, title_en = ?, description = ?, description_mk = ?, description_en = ?, price = ?, stock_qty = ?,
                image_path = ?, gallery_paths = ?, source_image_sig = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
            WHERE id = ?`,
           [
-            next.category_id, next.title, next.title_mk, next.description, next.description_mk, next.price, next.stock_qty,
+            next.category_id, next.title, next.title_mk, next.title_en, next.description, next.description_mk, next.description_en, next.price, next.stock_qty,
             next.image_path, JSON.stringify(next.gallery_paths), next.source_image_sig, next.is_active, current.id
           ]
         );

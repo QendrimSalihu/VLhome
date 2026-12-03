@@ -13,7 +13,11 @@ const importSchema = z.object({
   source,
   dry_run: z.boolean().optional().default(false),
   categories: z
-    .array(z.object({ name: z.string().trim().min(1).max(80), name_mk: z.string().trim().max(80).optional().default("") }))
+    .array(z.object({
+        name: z.string().trim().min(1).max(80),
+        name_mk: z.string().trim().max(80).optional().default(""),
+        name_en: z.string().trim().max(80).optional().default("")
+      }))
     .max(100)
     .optional()
     .default([]),
@@ -25,9 +29,11 @@ const importSchema = z.object({
           category: z.string().trim().min(1).max(80),
           title: z.string().trim().min(1).max(200),
           title_mk: z.string().trim().max(200).optional().default(""),
+          title_en: z.string().trim().max(200).optional().default(""),
           description: z.string().max(4000).optional().default(""),
           description_mk: z.string().max(4000).optional().default(""),
-          price: z.number().positive().max(100000),
+          description_en: z.string().max(4000).optional().default(""),
+          price: z.number().positive().max(10000000), // shop currency (MKD)
           rating_value: z.number().min(0).max(5).nullable().optional().default(null),
           stock_qty: z.number().int().min(0).max(100000),
           is_active: z.union([z.literal(0), z.literal(1)]).optional().default(1),

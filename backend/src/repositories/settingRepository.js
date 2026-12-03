@@ -15,13 +15,17 @@ export const WELCOME_BANNER_KEYS = [
   "welcome_banner_version"
 ];
 
+// Readable by everyone, never writable through the API (set by startup migrations).
+const READ_ONLY_KEYS = ["currency"];
+
 const ALLOWED_KEYS = ["store_name", "phone", "email", "instagram_url", "free_shipping_threshold", ...WELCOME_BANNER_KEYS];
 
 export const settingRepository = {
   async getAll() {
     const db = await getDb();
-    const placeholders = ALLOWED_KEYS.map(() => "?").join(", ");
-    const rows = await db.all(`SELECT key, value FROM app_settings WHERE key IN (${placeholders})`, ALLOWED_KEYS);
+    const keys = [...ALLOWED_KEYS, ...READ_ONLY_KEYS];
+    const placeholders = keys.map(() => "?").join(", ");
+    const rows = await db.all(`SELECT key, value FROM app_settings WHERE key IN (${placeholders})`, keys);
     return rows.reduce((acc, row) => {
       acc[row.key] = row.value;
       return acc;

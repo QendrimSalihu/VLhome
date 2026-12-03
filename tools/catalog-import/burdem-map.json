@@ -1,5 +1,5 @@
 {
-  "_comment": "Supplier (BURDEM catalogue 2026-12-02) subcategory id -> VLERA category. Prices: MKD / eur_rate, rounded to the cent (already final: +40% and VAT included).",
+  "_comment": "Supplier (BURDEM catalogue 2026-12-02) subcategory id -> VLERA category (Albanian name = key; Macedonian and English names). The shop sells in MKD: price_mkd is final (+40% and VAT included); eur_rate is only used by a server that has not switched to MKD yet.",
   "source": "burdem",
   "eur_rate": 61.5,
   "rating_value": 4.6,
@@ -12,6 +12,7 @@
     {
       "name": "Gota",
       "name_mk": "Чаши",
+      "name_en": "Glasses",
       "supplier_category_ids": [
         67,
         89,
@@ -21,6 +22,7 @@
     {
       "name": "Pjata",
       "name_mk": "Чинии",
+      "name_en": "Plates",
       "supplier_category_ids": [
         155
       ]
@@ -28,6 +30,7 @@
     {
       "name": "Enë Kuzhine",
       "name_mk": "Кујнски садови",
+      "name_en": "Kitchenware",
       "supplier_category_ids": [
         93,
         131,
@@ -53,6 +56,7 @@
     {
       "name": "Kavanozat",
       "name_mk": "Тегли",
+      "name_en": "Jars",
       "supplier_category_ids": [
         136
       ]
@@ -60,6 +64,7 @@
     {
       "name": "Dekore",
       "name_mk": "Декор",
+      "name_en": "Decor",
       "supplier_category_ids": [
         160,
         161,
@@ -72,6 +77,7 @@
     {
       "name": "Seta Banjo",
       "name_mk": "Бања",
+      "name_en": "Bathroom",
       "supplier_category_ids": [
         80,
         145,
@@ -92,6 +98,7 @@
     {
       "name": "Kapse shërbyese",
       "name_mk": "Садови за сервирање",
+      "name_en": "Serving bowls",
       "supplier_category_ids": [
         121
       ]
@@ -99,6 +106,7 @@
     {
       "name": "Ruajtje ushqimi",
       "name_mk": "Складирање храна",
+      "name_en": "Food storage",
       "supplier_category_ids": [
         66,
         94,
@@ -108,6 +116,7 @@
     {
       "name": "Pastrim",
       "name_mk": "Чистење",
+      "name_en": "Cleaning",
       "supplier_category_ids": [
         69,
         70,
@@ -124,6 +133,7 @@
     {
       "name": "Kova & legenë",
       "name_mk": "Кофи и легени",
+      "name_en": "Buckets & basins",
       "supplier_category_ids": [
         64,
         140,
@@ -135,6 +145,7 @@
     {
       "name": "Lavanderi",
       "name_mk": "Перење и сушење",
+      "name_en": "Laundry",
       "supplier_category_ids": [
         86,
         87,
@@ -147,6 +158,7 @@
     {
       "name": "Organizim",
       "name_mk": "Организација и складирање",
+      "name_en": "Storage & organising",
       "supplier_category_ids": [
         76,
         75,
@@ -164,6 +176,7 @@
     {
       "name": "Mobilje",
       "name_mk": "Мебел",
+      "name_en": "Furniture",
       "supplier_category_ids": [
         113,
         137,
@@ -176,6 +189,7 @@
     {
       "name": "Kopsht & Ballkon",
       "name_mk": "Градина и балкон",
+      "name_en": "Garden & balcony",
       "supplier_category_ids": [
         92,
         108,
@@ -186,6 +200,7 @@
     {
       "name": "Tekstile shtëpie",
       "name_mk": "Текстил за дом",
+      "name_en": "Home textiles",
       "supplier_category_ids": [
         65,
         118
@@ -194,6 +209,7 @@
     {
       "name": "Vegla & pajisje",
       "name_mk": "Алат и уреди",
+      "name_en": "Tools & appliances",
       "supplier_category_ids": [
         74,
         144,
@@ -203,6 +219,7 @@
     {
       "name": "Të ndryshme",
       "name_mk": "Разно",
+      "name_en": "Miscellaneous",
       "supplier_category_ids": [
         68,
         101,
