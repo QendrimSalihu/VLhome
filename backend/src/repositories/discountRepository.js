@@ -193,6 +193,7 @@ export const discountRepository = {
     const rows = await db.all(`SELECT key, value FROM app_settings WHERE key IN (${PROMO_KEYS.map(() => "?").join(",")})`, PROMO_KEYS);
     const out = { ...PROMO_POPUP_DEFAULTS };
     for (const row of rows) out[row.key] = row.value;
+    if (out.promo_popup_frequency !== "day") out.promo_popup_frequency = "session"; // "always" is retired: once per visit
     return out;
   },
 

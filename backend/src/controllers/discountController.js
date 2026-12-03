@@ -34,7 +34,8 @@ const popupSchema = z.object({
   promo_popup_text_mk: text(200),
   promo_popup_text_sq: text(200),
   promo_popup_text_en: text(200),
-  promo_popup_frequency: z.enum(["session", "day", "always"]),
+  // "always" (on every page) is retired: it is saved as once per visit
+  promo_popup_frequency: z.enum(["session", "day", "always"]).transform((v) => (v === "always" ? "session" : v)),
   promo_popup_delay: z.coerce.number().int().min(1).max(60).transform(String)
 });
 

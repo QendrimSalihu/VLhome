@@ -5518,14 +5518,26 @@ function promoSeenKey(popup) {
   return `vlera_promo_seen_v${popup.promo_popup_version || 1}`;
 }
 
+/*
+  The pop-up opens once per visit: when a customer opens the site. After it has been shown it stays away on
+  every page and every tab of that visit. A visit ends after 30 minutes without opening any page; the next
+  visit shows it again. ("day": at most once per calendar day.) A new pop-up version (every admin save)
+  counts as not seen yet.
+*/
+const PROMO_VISIT_GAP_MS = 30 * 60 * 1000;
+
+function readPromoSeen(key) {
+  try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; }
+}
+
 function promoAlreadySeen(popup) {
   const key = promoSeenKey(popup);
   try {
-    if (popup.promo_popup_frequency === "always") return false;
     if (popup.promo_popup_frequency === "day") return localStorage.getItem(key) === localIsoDate();
-    return sessionStorage.getItem(key) === "1";
+    const seen = readPromoSeen(key);
+    return Boolean(seen && Date.now() - Number(seen.at || 0) < PROMO_VISIT_GAP_MS);
   } catch {
-    return false;
+    return sessionStorage.getItem(key) === "1";
   }
 }
 
@@ -5533,9 +5545,25 @@ function markPromoSeen(popup) {
   const key = promoSeenKey(popup);
   try {
     if (popup.promo_popup_frequency === "day") localStorage.setItem(key, localIsoDate());
-    else sessionStorage.setItem(key, "1");
+    else localStorage.setItem(key, JSON.stringify({ at: Date.now() }));
   } catch {
-    // storage blocked: the pop-up may show again, nothing else breaks
+    try { sessionStorage.setItem(key, "1"); } catch { /* storage blocked: nothing else breaks */ }
+  }
+}
+
+// every page opened keeps the current visit alive (so the pop-up does not return while the customer shops)
+function touchPromoVisit() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith("vlera_promo_seen_v")) continue;
+      const seen = readPromoSeen(key);
+      if (seen && typeof seen === "object" && Date.now() - Number(seen.at || 0) < PROMO_VISIT_GAP_MS) {
+        localStorage.setItem(key, JSON.stringify({ at: Date.now() }));
+      }
+    }
+  } catch {
+    // storage blocked
   }
 }
 
@@ -5656,7 +5684,9 @@ function showPromoPopup(data, { preview = false, lang } = {}) {
 }
 
 async function bootPromoPopup() {
-  if (isAdminPage() || PROMO_SKIP_PAGES.has(getPageSourceName())) return;
+  if (isAdminPage()) return;
+  touchPromoVisit();
+  if (PROMO_SKIP_PAGES.has(getPageSourceName())) return;
   let data;
   try {
     const res = await fetch(`${API_BASE}/promotions`, { credentials: "omit", cache: "no-store" });
