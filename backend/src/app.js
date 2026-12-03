@@ -25,6 +25,7 @@ import { asyncHandler } from "./middleware/asyncHandler.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
 import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { adminDiscountRoutes, promotionRoutes } from "./routes/discountRoutes.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -126,6 +127,8 @@ app.use("/api/site-analytics", siteAnalyticsRoutes);
 app.use("/api/whatsapp-messages", whatsappMessageRoutes);
 app.use("/api/settings", settingRoutes);
 app.use("/api/admin/catalog", catalogImportRoutes);
+app.use("/api/admin/discounts", adminDiscountRoutes);
+app.use("/api/promotions", promotionRoutes);
 app.use("/api/admin", adminRoutes);
 
 app.use(notFound);

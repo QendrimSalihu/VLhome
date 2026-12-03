@@ -1953,7 +1953,7 @@ async function loadAdminProducts({ append = false } = {}) {
     page: nextPage,
     limit: state.adminProductFilters.limit,
     sort: "newest",
-    include_inactive: 0
+    include_inactive: 1
   });
   if (data?.pagination?.totalPages && nextPage > data.pagination.totalPages) {
     state.adminProductFilters.page = data.pagination.totalPages;
@@ -1961,7 +1961,7 @@ async function loadAdminProducts({ append = false } = {}) {
       page: state.adminProductFilters.page,
       limit: state.adminProductFilters.limit,
       sort: "newest",
-      include_inactive: 0
+      include_inactive: 1
     });
   }
   state.adminProducts = append ? [...state.adminProducts, ...(data.items || [])] : (data.items || []);
@@ -4061,6 +4061,7 @@ async function bootAdmin() {
   }
 
   bootAdminWelcomeBanner();
+  bootAdminDiscounts();
 
   const slideForm = document.querySelector("#admin-slide-form");
   if (slideForm) {
@@ -4295,6 +4296,8 @@ function editProduct(id) {
 
 async function deleteProduct(id) {
   const productId = Number(id);
+  const target = state.adminProducts.find((p) => Number(p.id) === productId);
+  if (!window.confirm(`Ta fshish produktin “${target?.title || productId}”?`)) return;
   const prevScrollY = window.scrollY || window.pageYOffset || 0;
   try {
     await api(`/products/${productId}`, { method: "DELETE" });
@@ -4351,6 +4354,8 @@ async function deleteProduct(id) {
 }
 
 async function deleteCategory(id) {
+  const target = (state.categories || []).find((c) => Number(c.id) === Number(id));
+  if (!window.confirm(`Ta fshish kategorine “${target?.name || id}”?`)) return;
   try {
     await api(`/categories/${id}`, { method: "DELETE" });
     await loadCoreData();
@@ -4361,6 +4366,7 @@ async function deleteCategory(id) {
 }
 
 async function deleteSlide(id) {
+  if (!window.confirm("Ta fshish kete slide?")) return;
   try {
     await api(`/slides/${id}`, { method: "DELETE" });
     await loadCoreData();
@@ -4897,6 +4903,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   bootAutoProductPagination();
   bootWelcomeBanner();
+  bootPromoPopup();
 });
 
 window.deleteProduct = deleteProduct;
@@ -4907,15 +4914,702 @@ window.changeQty = changeQty;
 window.removeFromCart = removeFromCart;
 window.toggleCartSelect = toggleCartSelect;
 
+/* ==================================================================================================
+   Discounts – admin module "Zbritjet" (search an article → set the discount → optional pop-up)
+   and the offers pop-up on the shop. API: /api/admin/discounts (admin), /api/promotions (public).
+   ================================================================================================== */
+const DSC_PERCENT_CHIPS = [10, 15, 20, 25, 30, 40, 50];
 
+function dscDaysLeft(endsAt) {
+  if (!endsAt) return null;
+  const today = new Date(`${localIsoDate()}T00:00:00`);
+  const end = new Date(`${endsAt}T00:00:00`);
+  return Math.round((end - today) / 86400000);
+}
 
+function dscAddDays(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return localIsoDate(d);
+}
 
+function dscFmtDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  return `${d}.${m}.${y}`;
+}
 
+function dscEndsLabelSq(endsAt) {
+  const left = dscDaysLeft(endsAt);
+  if (left === null) return "Pa afat";
+  if (left <= 0) return "Mbaron sot";
+  if (left === 1) return "Mbaron nesër";
+  return `Mbaron më ${dscFmtDate(endsAt)} (${left} ditë)`;
+}
 
+function bootAdminDiscounts() {
+  const page = document.querySelector('[data-admin-page="discounts"]');
+  if (!page) return;
+  const $ = (s) => page.querySelector(s);
+  const input = $("#dsc-search-input");
+  const catFilter = $("#dsc-search-category");
+  const results = $("#dsc-results");
+  const resultsBar = $("#dsc-results-bar");
+  const spinner = $("#dsc-search-spinner");
+  const activeWrap = $("#dsc-active");
+  const popupForm = $("#dsc-popup-form");
+  const bar = $("#dsc-bulkbar");
+  const HINT = `<p class="dsc-hint">Shkruaj emrin ose zgjedh një kategori. Shëno artikujt me ✓ (ose “Zgjidh të gjitha”) dhe vendos zbritjen për të gjithë njëherësh – ose kliko “Zbritje” për një artikull.</p>`;
+  let active = [];
+  let filter = "all";
+  let lastResults = [];
+  let searchSeq = 0;
+  let showingSelection = false;
+  const selected = new Map(); // id -> product: one selection shared by search results and active discounts
 
+  const thumb = (p) => escapeHtml(productCardImage(p.image_path).src || PLACEHOLDER_PRODUCT);
+  const priceHtml = (p) => p.discount_price > 0
+    ? `<span class="dsc-new">${money(p.discount_price)}</span><s>${money(p.price)}</s><span class="dsc-pct">-${p.percent}%</span>`
+    : `<span class="dsc-new">${money(p.price)}</span>`;
+  const checkbox = (p) => `<label class="dsc-check dsc-row-check" title="Zgjidh"><input type="checkbox" data-dsc-select="${p.id}" ${selected.has(p.id) ? "checked" : ""}><span></span></label>`;
+  const visibleActive = () => active.filter((p) => filter === "all" || (filter === "popup" ? p.promo_featured : !!p.discount_ends_at));
 
+  // ---------- selection + bulk bar ----------
+  const syncChecks = () => {
+    page.querySelectorAll("[data-dsc-select]").forEach((box) => {
+      const on = selected.has(Number(box.dataset.dscSelect));
+      box.checked = on;
+      box.closest(".dsc-result, .dsc-row")?.classList.toggle("is-selected", on);
+    });
+    const setAll = (box, list) => {
+      if (!box) return;
+      const n = list.filter((p) => selected.has(p.id)).length;
+      box.checked = list.length > 0 && n === list.length;
+      box.indeterminate = n > 0 && n < list.length;
+    };
+    setAll($("#dsc-select-all-results"), lastResults);
+    setAll($("#dsc-select-all-active"), visibleActive());
+    const allLabel = $("#dsc-select-all-label");
+    if (allLabel) allLabel.textContent = lastResults.length ? `Zgjidh të gjitha (${lastResults.length})` : "Zgjidh të gjitha";
+    renderBar();
+  };
+  const toggle = (p, on) => { if (on) selected.set(p.id, p); else selected.delete(p.id); };
 
+  const pctChips = bar.querySelector(".dsc-bb-pcts");
+  pctChips.innerHTML = DSC_PERCENT_CHIPS.map((n) => `<button type="button" class="dsc-chip" data-bb-pct="${n}">-${n}%</button>`).join("");
+  const pctInput = $("#dsc-bb-pct");
+  const endSel = $("#dsc-bb-end");
+  const endDate = $("#dsc-bb-date");
+  endDate.min = localIsoDate();
+  const bbEnds = () => (endSel.value === "date" ? endDate.value || null : endSel.value === "" ? null : dscAddDays(Number(endSel.value)));
 
+  function renderBar() {
+    const n = selected.size;
+    bar.hidden = n === 0;
+    document.body.classList.toggle("dsc-bar-open", n > 0);
+    $("#dsc-bb-n").textContent = n;
+    const pct = Number(pctInput.value);
+    pctChips.querySelectorAll("[data-bb-pct]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.bbPct) === pct));
+    const prev = $("#dsc-bb-preview");
+    if (!n) return;
+    if (pct >= 1 && pct <= 90) {
+      const items = [...selected.values()];
+      const before = items.reduce((s, p) => s + Number(p.price || 0), 0);
+      const after = items.reduce((s, p) => s + Math.max(1, Math.round(Number(p.price || 0) * (100 - pct) / 100)), 0);
+      const ends = bbEnds();
+      prev.innerHTML = `${n} artikuj me <b>-${pct}%</b> · çmimet e reja nga <b>${money(Math.min(...items.map((p) => Math.max(1, Math.round(p.price * (100 - pct) / 100)))))}</b> deri <b>${money(Math.max(...items.map((p) => Math.round(p.price * (100 - pct) / 100))))}</b> · klienti kursen gjithsej ${money(before - after)} (1 copë secili)${ends ? ` · deri më ${dscFmtDate(ends)}` : " · pa afat"}`;
+    } else {
+      prev.textContent = "Zgjedh përqindjen (p.sh. -20%) dhe kliko “Apliko zbritjen”.";
+    }
+  }
+  pctChips.addEventListener("click", (e) => { const b = e.target.closest("[data-bb-pct]"); if (b) { pctInput.value = b.dataset.bbPct; renderBar(); } });
+  pctInput.addEventListener("input", renderBar);
+  endSel.addEventListener("change", () => { endDate.hidden = endSel.value !== "date"; if (!endDate.hidden) endDate.focus(); renderBar(); });
+  endDate.addEventListener("change", renderBar);
+  $("#dsc-bb-none").addEventListener("click", () => { selected.clear(); if (showingSelection) { showingSelection = false; renderResults([], ""); } syncChecks(); });
+  $("#dsc-bb-show").addEventListener("click", () => {
+    showingSelection = true;
+    input.value = "";
+    catFilter.value = "";
+    renderResults([...selected.values()], "", "Të zgjedhurat");
+    results.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  const moreBtn = $("#dsc-bb-more");
+  const menu = bar.querySelector(".dsc-bb-menu");
+  moreBtn.addEventListener("click", () => { menu.hidden = !menu.hidden; moreBtn.setAttribute("aria-expanded", String(!menu.hidden)); });
+  document.addEventListener("click", (e) => { if (!menu.hidden && !e.target.closest(".dsc-bb-more")) { menu.hidden = true; moreBtn.setAttribute("aria-expanded", "false"); } });
 
+  const runBulk = async (action, extra = {}, label) => {
+    const ids = [...selected.keys()];
+    if (!ids.length) return;
+    const buttons = bar.querySelectorAll("button");
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      const r = await api("/admin/discounts/bulk", { method: "POST", body: JSON.stringify({ ids, action, ...extra }) });
+      const skipped = Number(r.skipped || 0);
+      showInlineToast(`${label}: ${r.updated} artikuj${skipped ? ` (${skipped} u anashkaluan)` : ""}.`);
+      selected.clear();
+      await loadActive();
+      if (showingSelection) { showingSelection = false; renderResults([], ""); }
+      else await runSearch();
+    } catch (error) {
+      alert(error.message || "Veprimi dështoi.");
+    } finally {
+      buttons.forEach((b) => { b.disabled = false; });
+      menu.hidden = true;
+      syncChecks();
+    }
+  };
+  $("#dsc-bb-apply").addEventListener("click", () => {
+    const pct = Number(pctInput.value);
+    if (!(pct >= 1 && pct <= 90)) { pctInput.focus(); alert("Zgjedh përqindjen e zbritjes (1–90%)."); return; }
+    if (endSel.value === "date" && !endDate.value) { endDate.focus(); return; }
+    const n = selected.size;
+    if (n > 20 && !window.confirm(`Të vendoset -${pct}% për ${n} artikuj?`)) return;
+    runBulk("discount", { percent: pct, ends_at: bbEnds(), featured: $("#dsc-bb-featured").checked ? 1 : 0 }, `-${pct}% u vendos`);
+  });
+  menu.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bb]");
+    if (!b) return;
+    const action = b.dataset.bb;
+    if (action === "clear" && !window.confirm(`Ta heqësh zbritjen për ${selected.size} artikuj? Kthehen në çmimin e rregullt.`)) return;
+    runBulk(action, {}, { feature: "U shtuan në pop-up", unfeature: "U hoqën nga pop-up", clear: "Zbritja u hoq" }[action]);
+  });
 
+  // ---------- KPIs + active discounts ----------
+  const renderKpis = () => {
+    const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    set("#dsc-kpi-active", active.length);
+    set("#dsc-kpi-popup", active.filter((p) => p.promo_featured).length);
+    set("#dsc-kpi-ending", active.filter((p) => { const d = dscDaysLeft(p.discount_ends_at); return d !== null && d <= 3; }).length);
+    const avg = active.length ? Math.round(active.reduce((s, p) => s + p.percent, 0) / active.length) : 0;
+    set("#dsc-kpi-avg", `${avg}%`);
+  };
 
+  const renderActive = () => {
+    renderKpis();
+    const list = visibleActive();
+    if (!list.length) {
+      activeWrap.innerHTML = `<div class="dsc-empty"><strong>${active.length ? "Asnjë zbritje në këtë filtër." : "Ende nuk ka zbritje."}</strong><span>Kërko artikujt më lart, shënoji dhe vendos zbritjen.</span></div>`;
+      syncChecks();
+      return;
+    }
+    activeWrap.innerHTML = list.map((p) => {
+      const left = dscDaysLeft(p.discount_ends_at);
+      const urgent = left !== null && left <= 2;
+      return `
+      <article class="dsc-row${p.is_active ? "" : " is-hidden"}" data-id="${p.id}">
+        ${checkbox(p)}
+        <img src="${thumb(p)}" alt="" loading="lazy">
+        <div class="dsc-row-main">
+          <strong>${escapeHtml(p.title)}</strong>
+          <span class="dsc-meta">${escapeHtml(p.category_name || "")}${p.source_sku ? ` · Kodi ${escapeHtml(p.source_sku)}` : ""} · ID ${p.id}${p.is_active ? "" : ` · <b class="dsc-warn">i fshehur</b>`}${Number(p.stock_qty) <= 0 ? ` · <b class="dsc-warn">pa stok</b>` : ""}</span>
+          <span class="dsc-price">${priceHtml(p)}</span>
+        </div>
+        <span class="dsc-ends${urgent ? " is-urgent" : ""}">${escapeHtml(dscEndsLabelSq(p.discount_ends_at))}</span>
+        <label class="dsc-toggle" title="Shfaqe në pop-up"><input type="checkbox" data-dsc-feature="${p.id}" ${p.promo_featured ? "checked" : ""}><span></span><em>Pop-up</em></label>
+        <div class="dsc-row-actions">
+          <button type="button" class="small-btn" data-dsc-edit="${p.id}">Ndrysho</button>
+          <button type="button" class="small-btn dsc-danger" data-dsc-clear="${p.id}">Hiq</button>
+        </div>
+      </article>`;
+    }).join("");
+    syncChecks();
+  };
+
+  async function loadActive() {
+    try {
+      active = await api("/admin/discounts");
+      // keep selected products up to date (new prices)
+      for (const p of active) if (selected.has(p.id)) selected.set(p.id, p);
+      renderActive();
+    } catch (error) {
+      activeWrap.innerHTML = `<p class="dsc-hint">${escapeHtml(error.message || "Zbritjet nuk u ngarkuan.")}</p>`;
+    }
+  }
+
+  // ---------- search / browse ----------
+  function renderResults(items, q, heading = "") {
+    lastResults = items;
+    resultsBar.hidden = !items.length;
+    $("#dsc-results-count").textContent = items.length
+      ? `${heading ? `${heading} · ` : ""}${items.length} artikuj${items.length >= 500 ? " (shfaqen 500 të parët – ngushto kërkimin)" : ""}`
+      : "";
+    if (!items.length) {
+      results.innerHTML = q || catFilter.value ? `<p class="dsc-hint">Asnjë artikull${q ? ` për “${escapeHtml(q)}”` : ""}. Provo një fjalë tjetër ose kodin e artikullit.</p>` : HINT;
+      syncChecks();
+      return;
+    }
+    results.innerHTML = items.map((p) => `
+      <div class="dsc-result${p.is_active ? "" : " is-hidden"}" data-dsc-card="${p.id}">
+        ${checkbox(p)}
+        <img src="${thumb(p)}" alt="" loading="lazy">
+        <span class="dsc-result-body">
+          <strong>${escapeHtml(p.title)}</strong>
+          <span class="dsc-meta">${escapeHtml(p.category_name || "")}${p.source_sku ? ` · ${escapeHtml(p.source_sku)}` : ""}${p.is_active ? "" : " · i fshehur"}</span>
+          <span class="dsc-price">${priceHtml(p)}</span>
+        </span>
+        <button type="button" class="dsc-result-cta" data-dsc-pick="${p.id}">${p.discount_price > 0 ? "Ndrysho" : "Zbritje"}</button>
+      </div>`).join("");
+    syncChecks();
+  }
+
+  let timer = null;
+  async function runSearch() {
+    const q = input.value.trim();
+    const cat = catFilter.value;
+    const seq = ++searchSeq;
+    if (q.length < 2 && !cat) {
+      spinner.hidden = true;
+      if (showingSelection) return;
+      renderResults([], "");
+      if (q.length === 1) results.innerHTML = `<p class="dsc-hint">Shkruaj të paktën 2 shkronja…</p>`;
+      return;
+    }
+    showingSelection = false;
+    spinner.hidden = false;
+    try {
+      const params = new URLSearchParams({ q: q.length >= 2 ? q : "", limit: cat ? "500" : "120" });
+      if (cat) params.set("category_id", cat);
+      const items = await api(`/admin/discounts/search?${params}`);
+      if (seq !== searchSeq) return;
+      renderResults(items, q, cat ? catFilter.options[catFilter.selectedIndex].text : "");
+    } catch (error) {
+      if (seq === searchSeq) results.innerHTML = `<p class="dsc-hint">${escapeHtml(error.message || "Kërkimi dështoi.")}</p>`;
+    } finally {
+      if (seq === searchSeq) spinner.hidden = true;
+    }
+  }
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(runSearch, 220); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); runSearch(); }
+    if (e.key === "Escape") { input.value = ""; runSearch(); }
+  });
+  const fillCats = () => {
+    if (catFilter.options.length > 1) return;
+    (state.categories || []).forEach((c) => catFilter.add(new Option(c.name, c.id)));
+  };
+  fillCats();
+  catFilter.addEventListener("focus", fillCats);
+  catFilter.addEventListener("change", runSearch);
+
+  $("#dsc-select-all-results").addEventListener("change", (e) => { lastResults.forEach((p) => toggle(p, e.target.checked)); syncChecks(); });
+  $("#dsc-select-all-active").addEventListener("change", (e) => { visibleActive().forEach((p) => toggle(p, e.target.checked)); syncChecks(); });
+
+  results.addEventListener("click", (e) => {
+    const pick = e.target.closest("[data-dsc-pick]");
+    if (pick) {
+      const p = lastResults.find((x) => x.id === Number(pick.dataset.dscPick));
+      if (p) openEditor(p);
+      return;
+    }
+    if (e.target.closest(".dsc-check")) return;
+    // clicking anywhere else on the card selects / unselects it
+    const card = e.target.closest("[data-dsc-card]");
+    if (!card) return;
+    const p = lastResults.find((x) => x.id === Number(card.dataset.dscCard));
+    if (p) { toggle(p, !selected.has(p.id)); syncChecks(); }
+  });
+  page.addEventListener("change", (e) => {
+    const box = e.target.closest("[data-dsc-select]");
+    if (!box) return;
+    const id = Number(box.dataset.dscSelect);
+    const p = lastResults.find((x) => x.id === id) || active.find((x) => x.id === id) || selected.get(id);
+    if (p) { toggle(p, box.checked); syncChecks(); }
+  });
+
+  // ---------- one article: editor (modal) ----------
+  function openEditor(p) {
+    document.querySelector("#dsc-editor")?.remove();
+    const price = Number(p.price || 0);
+    const startNew = p.discount_price > 0 ? p.discount_price : Math.round(price * 0.8);
+    const root = document.createElement("div");
+    root.id = "dsc-editor";
+    root.className = "dsc-modal";
+    root.innerHTML = `
+      <div class="dsc-modal-card" role="dialog" aria-modal="true" aria-labelledby="dsc-ed-title">
+        <button type="button" class="dsc-x" aria-label="Mbyll">&times;</button>
+        <div class="dsc-ed-product">
+          <img src="${thumb(p)}" alt="">
+          <div>
+            <span class="admin-eyebrow">${p.discount_price > 0 ? "NDRYSHO ZBRITJEN" : "ZBRITJE E RE"}</span>
+            <h3 id="dsc-ed-title">${escapeHtml(p.title)}</h3>
+            <span class="dsc-meta">${escapeHtml(p.category_name || "")} · ID ${p.id}${p.source_sku ? ` · Kodi ${escapeHtml(p.source_sku)}` : ""}</span>
+            <span class="dsc-meta">Çmimi i rregullt: <b>${money(price)}</b></span>
+          </div>
+        </div>
+        <div class="dsc-ed-block">
+          <span class="dsc-ed-label">Sa zbritje?</span>
+          <div class="dsc-chips">${DSC_PERCENT_CHIPS.map((n) => `<button type="button" class="dsc-chip" data-pct="${n}">-${n}%</button>`).join("")}</div>
+          <div class="dsc-ed-inputs">
+            <label>Përqindja<span class="dsc-affix"><input type="number" name="pct" min="1" max="90" step="1"><i>%</i></span></label>
+            <span class="dsc-or">ose</span>
+            <label>Çmimi i ri<span class="dsc-affix"><input type="number" name="newPrice" min="1" step="1"><i>den</i></span></label>
+          </div>
+        </div>
+        <div class="dsc-preview" aria-live="polite"></div>
+        <div class="dsc-ed-block">
+          <span class="dsc-ed-label">Deri kur?</span>
+          <div class="dsc-chips">
+            <button type="button" class="dsc-chip" data-end="">Pa afat</button>
+            <button type="button" class="dsc-chip" data-end="2">3 ditë</button>
+            <button type="button" class="dsc-chip" data-end="6">1 javë</button>
+            <button type="button" class="dsc-chip" data-end="13">2 javë</button>
+            <button type="button" class="dsc-chip" data-end="29">30 ditë</button>
+          </div>
+          <label class="dsc-date">ose zgjedh datën e fundit<input type="date" name="endsAt" min="${localIsoDate()}"></label>
+        </div>
+        <label class="dsc-feature-line"><input type="checkbox" name="featured" ${p.discount_price > 0 ? (p.promo_featured ? "checked" : "") : "checked"}>
+          <span><b>Shfaqe në pop-up të ofertave</b><small>Artikulli del në dritaren e ofertave që u shfaqet klientëve.</small></span></label>
+        <p class="dsc-ed-error" role="alert"></p>
+        <div class="dsc-ed-actions">
+          ${p.discount_price > 0 ? `<button type="button" class="btn dsc-danger" data-act="clear">Hiq zbritjen</button>` : "<span></span>"}
+          <div><button type="button" class="btn" data-act="cancel">Anulo</button>
+          <button type="button" class="btn btn-primary" data-act="save">Ruaj zbritjen</button></div>
+        </div>
+      </div>`;
+    document.body.appendChild(root);
+    requestAnimationFrame(() => root.classList.add("is-open"));
+    const q = (s) => root.querySelector(s);
+    const pctIn = q("[name=pct]");
+    const newIn = q("[name=newPrice]");
+    const endIn = q("[name=endsAt]");
+    const preview = q(".dsc-preview");
+    const err = q(".dsc-ed-error");
+
+    const markChips = () => {
+      root.querySelectorAll("[data-pct]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.pct) === Number(pctIn.value)));
+      root.querySelectorAll("[data-end]").forEach((b) => {
+        const v = b.dataset.end === "" ? "" : dscAddDays(Number(b.dataset.end));
+        b.classList.toggle("is-active", v === endIn.value);
+      });
+    };
+    const paint = () => {
+      const np = Math.round(Number(newIn.value));
+      const ok = np > 0 && np < price;
+      const pct = ok ? Math.round((1 - np / price) * 100) : 0;
+      preview.innerHTML = ok
+        ? `<span class="dsc-pv-old">${money(price)}</span><span class="dsc-pv-arrow">→</span><span class="dsc-pv-new">${money(np)}</span><span class="dsc-pv-pct">-${pct}%</span><span class="dsc-pv-save">Klienti kursen ${money(price - np)}</span>`
+        : `<span class="dsc-pv-bad">Çmimi i ri duhet të jetë më i ulët se ${money(price)}.</span>`;
+      markChips();
+    };
+    const fromPct = (v) => { pctIn.value = v; newIn.value = Math.max(1, Math.round(price * (100 - Number(v)) / 100)); paint(); };
+    pctIn.addEventListener("input", () => { if (Number(pctIn.value) > 0) fromPct(pctIn.value); });
+    newIn.addEventListener("input", () => {
+      const np = Number(newIn.value);
+      pctIn.value = np > 0 && np < price ? Math.round((1 - np / price) * 100) : "";
+      paint();
+    });
+    endIn.addEventListener("change", markChips);
+    root.querySelectorAll("[data-pct]").forEach((b) => b.addEventListener("click", () => fromPct(b.dataset.pct)));
+    root.querySelectorAll("[data-end]").forEach((b) => b.addEventListener("click", () => { endIn.value = b.dataset.end === "" ? "" : dscAddDays(Number(b.dataset.end)); markChips(); }));
+
+    newIn.value = startNew;
+    pctIn.value = Math.round((1 - startNew / price) * 100);
+    endIn.value = p.discount_ends_at || "";
+    paint();
+
+    const close = () => { root.classList.remove("is-open"); document.removeEventListener("keydown", onKey); setTimeout(() => root.remove(), 200); };
+    const onKey = (e) => { if (e.key === "Escape") close(); if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "checkbox") q('[data-act="save"]').click(); };
+    document.addEventListener("keydown", onKey);
+    q(".dsc-x").addEventListener("click", close);
+    q('[data-act="cancel"]').addEventListener("click", close);
+    root.addEventListener("click", (e) => { if (e.target === root) close(); });
+
+    q('[data-act="save"]').addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      err.textContent = "";
+      const np = Math.round(Number(newIn.value));
+      if (!(np > 0 && np < price)) { err.textContent = `Çmimi i ri duhet të jetë mes 1 dhe ${money(price - 1)}.`; newIn.focus(); return; }
+      btn.disabled = true; btn.textContent = "Duke ruajtur…";
+      try {
+        await api(`/admin/discounts/${p.id}`, {
+          method: "PUT",
+          body: JSON.stringify({ discount_price: np, ends_at: endIn.value || null, featured: q("[name=featured]").checked ? 1 : 0 })
+        });
+        close();
+        showInlineToast(`Zbritja u ruajt: ${p.title}`);
+        await loadActive();
+        if (!showingSelection) await runSearch();
+      } catch (error) {
+        err.textContent = error.message || "Ruajtja dështoi.";
+      } finally {
+        btn.disabled = false; btn.textContent = "Ruaj zbritjen";
+      }
+    });
+    q('[data-act="clear"]')?.addEventListener("click", async () => {
+      if (!window.confirm(`Ta heqësh zbritjen për “${p.title}”? Artikulli kthehet në ${money(price)}.`)) return;
+      try {
+        await api(`/admin/discounts/${p.id}`, { method: "DELETE" });
+        close();
+        showInlineToast("Zbritja u hoq.");
+        await loadActive();
+        if (!showingSelection) await runSearch();
+      } catch (error) {
+        err.textContent = error.message || "Nuk u hoq.";
+      }
+    });
+    setTimeout(() => pctIn.focus({ preventScroll: true }), 60);
+  }
+
+  activeWrap.addEventListener("click", async (e) => {
+    const edit = e.target.closest("[data-dsc-edit]");
+    const clear = e.target.closest("[data-dsc-clear]");
+    if (edit) {
+      const p = active.find((x) => x.id === Number(edit.dataset.dscEdit));
+      if (p) openEditor(p);
+    }
+    if (clear) {
+      const p = active.find((x) => x.id === Number(clear.dataset.dscClear));
+      if (!p || !window.confirm(`Ta heqësh zbritjen për “${p.title}”?`)) return;
+      try {
+        await api(`/admin/discounts/${p.id}`, { method: "DELETE" });
+        selected.delete(p.id);
+        showInlineToast("Zbritja u hoq.");
+        await loadActive();
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+  });
+  activeWrap.addEventListener("change", async (e) => {
+    const box = e.target.closest("[data-dsc-feature]");
+    if (!box) return;
+    const id = Number(box.dataset.dscFeature);
+    try {
+      await api(`/admin/discounts/${id}/featured`, { method: "PATCH", body: JSON.stringify({ featured: box.checked ? 1 : 0 }) });
+      const p = active.find((x) => x.id === id);
+      if (p) p.promo_featured = box.checked ? 1 : 0;
+      renderKpis();
+      showInlineToast(box.checked ? "U shtua në pop-up." : "U hoq nga pop-up.");
+    } catch (error) {
+      box.checked = !box.checked;
+      alert(error.message);
+    }
+  });
+  page.querySelectorAll("[data-dsc-filter]").forEach((chip) => chip.addEventListener("click", () => {
+    filter = chip.dataset.dscFilter;
+    page.querySelectorAll("[data-dsc-filter]").forEach((c) => c.classList.toggle("is-active", c === chip));
+    renderActive();
+  }));
+
+  // ---------- pop-up settings ----------
+  const fillPopupForm = (cfg) => {
+    for (const el of popupForm.elements) {
+      if (!el.name || !(el.name in cfg)) continue;
+      if (el.type === "checkbox") el.checked = String(cfg[el.name]) === "1";
+      else el.value = cfg[el.name] ?? "";
+    }
+  };
+  const readPopupForm = () => {
+    const out = {};
+    for (const el of popupForm.elements) {
+      if (!el.name) continue;
+      out[el.name] = el.type === "checkbox" ? (el.checked ? "1" : "0") : el.value.trim();
+    }
+    return out;
+  };
+  api("/admin/discounts/popup").then(fillPopupForm).catch(() => {});
+  popupForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = popupForm.querySelector("[type=submit]");
+    btn.disabled = true;
+    try {
+      fillPopupForm(await api("/admin/discounts/popup", { method: "PUT", body: JSON.stringify(readPopupForm()) }));
+      const featured = active.filter((p) => p.promo_featured && p.is_active && Number(p.stock_qty) > 0).length;
+      const on = readPopupForm().promo_popup_enabled === "1";
+      showInlineToast(on
+        ? (featured ? `Pop-up u ruajt – ${featured} artikuj do shfaqen.` : "Pop-up u ruajt, por asnjë artikull nuk është “Në pop-up”.")
+        : "Pop-up u ruajt (joaktiv).", on && !featured ? "error" : "success");
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $("#dsc-popup-preview")?.addEventListener("click", () => {
+    const items = active.filter((p) => p.promo_featured && p.is_active && Number(p.stock_qty) > 0);
+    if (!items.length) { alert("Shëno të paktën një artikull “Pop-up” te Zbritjet aktive për ta parë pop-up-in."); return; }
+    showPromoPopup({ popup: readPopupForm(), items }, { preview: true, lang: "sq" });
+  });
+
+  renderBar();
+  loadActive();
+}
+
+/* ---------------------------------- Offers pop-up on the shop ---------------------------------- */
+const PROMO_TEXT = {
+  mk: { eyebrow: "Ограничена понуда", cta: "Види ги сите понуди", later: "Подоцна", upTo: "до", today: "Завршува денес", tomorrow: "Завршува утре", left: (n) => `Уште ${n} дена`, close: "Затвори", prev: "Претходно", next: "Следно" },
+  sq: { eyebrow: "Ofertë e kufizuar", cta: "Shiko të gjitha ofertat", later: "Më vonë", upTo: "deri", today: "Mbaron sot", tomorrow: "Mbaron nesër", left: (n) => `Edhe ${n} ditë`, close: "Mbyll", prev: "Para", next: "Pas" },
+  en: { eyebrow: "Limited-time offer", cta: "See all offers", later: "Later", upTo: "up to", today: "Ends today", tomorrow: "Ends tomorrow", left: (n) => `${n} days left`, close: "Close", prev: "Previous", next: "Next" }
+};
+const PROMO_SKIP_PAGES = new Set(["admin", "checkout", "order-success", "404", "cart"]);
+
+function promoSeenKey(popup) {
+  return `vlera_promo_seen_v${popup.promo_popup_version || 1}`;
+}
+
+function promoAlreadySeen(popup) {
+  const key = promoSeenKey(popup);
+  try {
+    if (popup.promo_popup_frequency === "always") return false;
+    if (popup.promo_popup_frequency === "day") return localStorage.getItem(key) === localIsoDate();
+    return sessionStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markPromoSeen(popup) {
+  const key = promoSeenKey(popup);
+  try {
+    if (popup.promo_popup_frequency === "day") localStorage.setItem(key, localIsoDate());
+    else sessionStorage.setItem(key, "1");
+  } catch {
+    // storage blocked: the pop-up may show again, nothing else breaks
+  }
+}
+
+function showPromoPopup(data, { preview = false, lang } = {}) {
+  const items = (data?.items || []).filter((p) => Number(p.discount_price) > 0);
+  if (!items.length) return null;
+  document.querySelector("#promo-popup")?.remove();
+  const L = lang || uiLang();
+  const T = PROMO_TEXT[L] || PROMO_TEXT.sq;
+  const popup = data.popup || {};
+  const pick = (field) => String(popup[`${field}_${L}`] || popup[`${field}_sq`] || "").trim();
+  const title = pick("promo_popup_title") || ({ mk: "Специјални попусти", en: "Special offers" }[L] || "Oferta speciale");
+  const text = pick("promo_popup_text");
+  const maxPct = Math.max(...items.map((p) => Number(p.percent) || Math.round((1 - p.discount_price / p.price) * 100)));
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const previousFocus = document.activeElement;
+  const endsText = (iso) => {
+    const left = dscDaysLeft(iso);
+    if (left === null) return "";
+    return left <= 0 ? T.today : left === 1 ? T.tomorrow : T.left(left);
+  };
+
+  const root = document.createElement("div");
+  root.id = "promo-popup";
+  root.className = "pp-overlay";
+  root.setAttribute("lang", L);
+  root.innerHTML = `
+    <div class="pp-card" role="dialog" aria-modal="true" aria-labelledby="pp-title">
+      <div class="pp-glow" aria-hidden="true"></div>
+      <button type="button" class="pp-close" aria-label="${escapeHtml(T.close)}">&times;</button>
+      <header class="pp-head">
+        <span class="pp-eyebrow"><i aria-hidden="true">✦</i>${escapeHtml(T.eyebrow)}</span>
+        <h2 id="pp-title">${escapeHtml(title)}</h2>
+        ${text ? `<p>${escapeHtml(text)}</p>` : ""}
+        <span class="pp-max" aria-hidden="true"><small>${escapeHtml(T.upTo)}</small>-${maxPct}%</span>
+      </header>
+      <div class="pp-rail-wrap">
+        <button type="button" class="pp-nav pp-prev" aria-label="${escapeHtml(T.prev)}">‹</button>
+        <div class="pp-rail" tabindex="0">
+          ${items.map((p, i) => {
+            const img = productCardImage(p.image_path);
+            const pct = Number(p.percent) || Math.round((1 - p.discount_price / p.price) * 100);
+            const ends = endsText(p.discount_ends_at);
+            const name = productTitle(p);
+            return `
+            <a class="pp-item" href="product.html?id=${Number(p.id)}" style="--i:${i}">
+              <span class="pp-img"><img src="${escapeHtml(img.src)}" ${img.srcset ? `srcset="${escapeHtml(img.srcset)}" sizes="200px"` : ""} alt="${escapeHtml(name)}" loading="${i < 3 ? "eager" : "lazy"}"></span>
+              <span class="pp-badge">-${pct}%</span>
+              <span class="pp-name">${escapeHtml(name)}</span>
+              <span class="pp-prices"><b>${money(p.discount_price)}</b><s>${money(p.price)}</s></span>
+              ${ends ? `<span class="pp-ends">${escapeHtml(ends)}</span>` : ""}
+            </a>`;
+          }).join("")}
+        </div>
+        <button type="button" class="pp-nav pp-next" aria-label="${escapeHtml(T.next)}">›</button>
+      </div>
+      <footer class="pp-foot">
+        <a class="pp-cta" href="offers.html">${escapeHtml(T.cta)}<span aria-hidden="true">→</span></a>
+        <button type="button" class="pp-later">${escapeHtml(T.later)}</button>
+      </footer>
+    </div>`;
+  document.body.appendChild(root);
+  document.documentElement.classList.add("pp-lock");
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("is-open")));
+
+  const rail = root.querySelector(".pp-rail");
+  const step = () => (rail.querySelector(".pp-item")?.getBoundingClientRect().width || 200) + 14;
+  const atEnd = () => rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4;
+  const updateNav = () => {
+    root.querySelector(".pp-prev").disabled = rail.scrollLeft <= 4;
+    root.querySelector(".pp-next").disabled = atEnd();
+    root.classList.toggle("pp-scrollable", rail.scrollWidth > rail.clientWidth + 4);
+  };
+  root.querySelector(".pp-prev").addEventListener("click", () => rail.scrollBy({ left: -step(), behavior: "smooth" }));
+  root.querySelector(".pp-next").addEventListener("click", () => rail.scrollBy({ left: step(), behavior: "smooth" }));
+  rail.addEventListener("scroll", updateNav, { passive: true });
+  setTimeout(updateNav, 50);
+
+  // gentle auto-advance; stops as soon as the customer touches, hovers or focuses the rail
+  let auto = null;
+  const stopAuto = () => { clearInterval(auto); auto = null; };
+  if (!reduceMotion && items.length > 2) {
+    auto = setInterval(() => {
+      if (atEnd()) rail.scrollTo({ left: 0, behavior: "smooth" });
+      else rail.scrollBy({ left: step(), behavior: "smooth" });
+    }, 3200);
+    ["pointerenter", "touchstart", "focusin", "wheel"].forEach((ev) => rail.addEventListener(ev, stopAuto, { passive: true }));
+  }
+
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    stopAuto();
+    document.removeEventListener("keydown", onKey);
+    root.classList.remove("is-open");
+    root.classList.add("is-closing");
+    document.documentElement.classList.remove("pp-lock");
+    setTimeout(() => root.remove(), reduceMotion ? 0 : 320);
+    if (previousFocus && previousFocus.focus) previousFocus.focus({ preventScroll: true });
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") close();
+    if (e.key === "Tab") {
+      const f = Array.from(root.querySelectorAll("a[href], button:not([disabled])"));
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  };
+  document.addEventListener("keydown", onKey);
+  root.querySelector(".pp-close").addEventListener("click", close);
+  root.querySelector(".pp-later").addEventListener("click", close);
+  root.addEventListener("click", (e) => { if (e.target === root) close(); });
+  root.querySelector(".pp-close").focus({ preventScroll: true });
+  if (!preview) markPromoSeen(popup);
+  return { close };
+}
+
+async function bootPromoPopup() {
+  if (isAdminPage() || PROMO_SKIP_PAGES.has(getPageSourceName())) return;
+  let data;
+  try {
+    const res = await fetch(`${API_BASE}/promotions`, { credentials: "omit" });
+    const payload = await res.json();
+    if (!res.ok || !payload?.success) return;
+    data = payload.data;
+  } catch {
+    return;
+  }
+  const popup = data?.popup || {};
+  if (String(popup.promo_popup_enabled) !== "1" || !(data.items || []).length) return;
+  if (promoAlreadySeen(popup)) return;
+  const delay = Math.min(60, Math.max(1, Number(popup.promo_popup_delay) || 6)) * 1000;
+  // preload the first pictures so the pop-up opens complete
+  (data.items || []).slice(0, 3).forEach((p) => { const im = new Image(); im.src = productCardImage(p.image_path).src; });
+  const busy = () => document.querySelector("#welcome-banner, #promo-popup, #vlera-cart-drawer.is-open, #wa-lead-overlay.show, #wa-lead-overlay.open, #dsc-editor");
+  const startedAt = Date.now();
+  setTimeout(function tryOpen() {
+    if (document.hidden || busy()) {
+      if (Date.now() - startedAt < 120000) setTimeout(tryOpen, 1500); // wait for the welcome banner / cart to close
+      return;
+    }
+    showPromoPopup(data);
+  }, delay);
+}

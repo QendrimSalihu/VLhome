@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { productService } from "../services/productService.js";
 import { created, ok } from "../utils/apiResponse.js";
+import { isAdminRequest } from "../middleware/requireAdminAuth.js";
 
 const schema = z.object({
   category_id: z.coerce.number().int().positive(),
@@ -47,7 +48,8 @@ export const productController = {
       max_price: req.query.max_price,
       min_sold: req.query.min_sold,
       has_discount: req.query.has_discount,
-      include_inactive: req.query.include_inactive
+      // hidden products are listed only for the admin panel
+      include_inactive: Number(req.query.include_inactive) === 1 && isAdminRequest(req) ? 1 : 0
     };
     return ok(res, await productService.list(query));
   },

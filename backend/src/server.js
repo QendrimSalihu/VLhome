@@ -1,3 +1,5 @@
+import { discountRepository } from "./repositories/discountRepository.js";
+import { invalidateCacheByPrefix } from "./middleware/responseCache.js";
 import app from "./app.js";
 import { env } from "./config/env.js";
 import { initDatabase } from "./database/init.js";
@@ -64,6 +66,21 @@ async function start() {
   }
 
   startDailyBackupScheduler({ keepDays: 30 });
+
+  // Discounts with an end date are removed the day after their last day (checked at start and every 10 minutes).
+  const expireDiscounts = async () => {
+    try {
+      const changed = await discountRepository.expire();
+      if (changed) {
+        invalidateCacheByPrefix(["/api/products", "/api/categories", "/api/promotions"]);
+        console.log(`Discounts expired: ${changed} products back to full price.`);
+      }
+    } catch (error) {
+      console.warn("Discount expiry check failed:", error?.message || error);
+    }
+  };
+  await expireDiscounts();
+  setInterval(expireDiscounts, 10 * 60 * 1000).unref();
 
   app.listen(env.port, () => {
     const resolvedDbPath = getResolvedDbPath();

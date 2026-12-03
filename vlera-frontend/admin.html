@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Admin | VLERA</title>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261203-i18n">
-  <link rel="stylesheet" href="./assets/css/admin.css?v=20261103-edit-button">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261203-discounts">
+  <link rel="stylesheet" href="./assets/css/admin.css?v=20261203-discounts">
 </head>
 <body class="admin-body">
   <section id="admin-auth-screen" class="admin-auth-screen">
@@ -43,6 +43,7 @@
       <a href="#slides" data-admin-nav="slides">Slider</a>
       <a href="#categories" data-admin-nav="categories">Kategorite</a>
       <a href="#products" data-admin-nav="products">Produktet</a>
+      <a href="#discounts" data-admin-nav="discounts">Zbritjet</a>
       <a href="#orders" data-admin-nav="orders">Porosite</a>
       <a href="#customers" data-admin-nav="customers">Klientet</a>
       <a href="#analytics" data-admin-nav="analytics">Statistikat</a>
@@ -206,6 +207,128 @@
         </section>
       </section>
 
+      <section class="admin-page" data-admin-page="discounts" id="discounts">
+        <header class="admin-page-heading">
+          <div><span class="admin-eyebrow">SHITJET</span><h1>Zbritjet</h1><p>Kërko artikullin, vendos zbritjen – shfaqet menjëherë në dyqan, te Ofertat dhe në pop-up.</p></div>
+          <a class="btn btn-primary" href="offers.html" target="_blank" rel="noopener">Shiko Ofertat</a>
+        </header>
+
+        <section class="dsc-kpis" aria-label="Përmbledhje e zbritjeve">
+          <article class="dsc-kpi"><span>Zbritje aktive</span><strong id="dsc-kpi-active">0</strong></article>
+          <article class="dsc-kpi"><span>Në pop-up</span><strong id="dsc-kpi-popup">0</strong></article>
+          <article class="dsc-kpi"><span>Mbarojnë brenda 3 ditëve</span><strong id="dsc-kpi-ending">0</strong></article>
+          <article class="dsc-kpi"><span>Zbritja mesatare</span><strong id="dsc-kpi-avg">0%</strong></article>
+        </section>
+
+        <section class="panel dsc-search-panel">
+          <h3>1. Gjej dhe zgjedh artikujt</h3>
+          <div class="dsc-search-row">
+            <div class="dsc-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="dsc-search-input" type="search" autocomplete="off" placeholder="Emri (shqip, maqedonisht, anglisht), kodi i artikullit ose ID…" aria-label="Kërko artikullin">
+              <span id="dsc-search-spinner" class="dsc-spinner" hidden></span>
+            </div>
+            <select id="dsc-search-category" aria-label="Kategoria"><option value="">Të gjitha kategoritë</option></select>
+          </div>
+          <div class="dsc-results-bar" id="dsc-results-bar" hidden>
+            <label class="dsc-check"><input type="checkbox" id="dsc-select-all-results"><span></span><b id="dsc-select-all-label">Zgjidh të gjitha</b></label>
+            <span class="dsc-meta" id="dsc-results-count"></span>
+          </div>
+          <div id="dsc-results" class="dsc-results" aria-live="polite">
+            <p class="dsc-hint">Shkruaj emrin ose zgjedh një kategori. Shëno artikujt me ✓ (ose “Zgjidh të gjitha”) dhe vendos zbritjen për të gjithë njëherësh – ose kliko “Zbritje” për një artikull.</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="dsc-list-head">
+            <div class="dsc-list-title">
+              <label class="dsc-check" title="Zgjidh të gjitha zbritjet e shfaqura"><input type="checkbox" id="dsc-select-all-active"><span></span></label>
+              <h3>2. Zbritjet aktive</h3>
+            </div>
+            <div class="dsc-filters" role="tablist">
+              <button type="button" class="dsc-chip is-active" data-dsc-filter="all">Të gjitha</button>
+              <button type="button" class="dsc-chip" data-dsc-filter="popup">Në pop-up</button>
+              <button type="button" class="dsc-chip" data-dsc-filter="ending">Me afat</button>
+            </div>
+          </div>
+          <div id="dsc-active" class="dsc-active"><p class="dsc-hint">Duke ngarkuar…</p></div>
+        </section>
+
+        <section class="panel dsc-popup-panel">
+          <div class="dsc-list-head">
+            <div>
+              <h3>3. Pop-up i ofertave</h3>
+              <p class="dsc-sub">Shfaqet bukur në dyqan me artikujt që i ke shënuar “Në pop-up”. Teksti shfaqet në gjuhën që ka zgjedhur klienti.</p>
+            </div>
+            <button type="button" class="btn" id="dsc-popup-preview">Shiko paraprakisht</button>
+          </div>
+          <form id="dsc-popup-form" novalidate>
+            <label class="wb-switch"><input type="checkbox" name="promo_popup_enabled"><span>Pop-up aktiv në website</span></label>
+            <div class="dsc-lang-grid">
+              <div class="dsc-lang"><b>МК</b>
+                <input name="promo_popup_title_mk" maxlength="80" placeholder="Наслов (македонски)">
+                <textarea name="promo_popup_text_mk" maxlength="200" rows="2" placeholder="Краток текст"></textarea>
+              </div>
+              <div class="dsc-lang"><b>SQ</b>
+                <input name="promo_popup_title_sq" maxlength="80" placeholder="Titulli (shqip)">
+                <textarea name="promo_popup_text_sq" maxlength="200" rows="2" placeholder="Tekst i shkurtër"></textarea>
+              </div>
+              <div class="dsc-lang"><b>EN</b>
+                <input name="promo_popup_title_en" maxlength="80" placeholder="Title (English)">
+                <textarea name="promo_popup_text_en" maxlength="200" rows="2" placeholder="Short text"></textarea>
+              </div>
+            </div>
+            <div class="dsc-popup-opts">
+              <label>Sa shpesh
+                <select name="promo_popup_frequency">
+                  <option value="session">Një herë për vizitë</option>
+                  <option value="day">Një herë në ditë</option>
+                  <option value="always">Në çdo hapje faqeje</option>
+                </select>
+              </label>
+              <label>Shfaqet pas (sekonda)
+                <input name="promo_popup_delay" type="number" min="1" max="60" step="1" value="6">
+              </label>
+            </div>
+            <button class="btn btn-primary" type="submit">Ruaj pop-up</button>
+          </form>
+        </section>
+
+        <div class="dsc-bulkbar" id="dsc-bulkbar" hidden role="region" aria-label="Veprime për artikujt e zgjedhur">
+          <div class="dsc-bb-count"><strong id="dsc-bb-n">0</strong><span>të zgjedhur</span><button type="button" class="dsc-link" id="dsc-bb-show">Shiko</button><button type="button" class="dsc-link" id="dsc-bb-none">Pastro</button></div>
+          <div class="dsc-bb-group">
+            <span class="dsc-bb-label">Zbritja</span>
+            <div class="dsc-chips dsc-bb-pcts"></div>
+            <span class="dsc-affix dsc-bb-pct"><input type="number" id="dsc-bb-pct" min="1" max="90" step="1" placeholder="%"><i>%</i></span>
+          </div>
+          <div class="dsc-bb-group">
+            <span class="dsc-bb-label">Deri</span>
+            <select id="dsc-bb-end">
+              <option value="">Pa afat</option>
+              <option value="2">3 ditë</option>
+              <option value="6">1 javë</option>
+              <option value="13">2 javë</option>
+              <option value="29">30 ditë</option>
+              <option value="date">Zgjedh datën…</option>
+            </select>
+            <input type="date" id="dsc-bb-date" hidden>
+          </div>
+          <label class="dsc-check dsc-bb-popup"><input type="checkbox" id="dsc-bb-featured" checked><span></span>Pop-up</label>
+          <div class="dsc-bb-actions">
+            <button type="button" class="btn btn-primary" id="dsc-bb-apply">Apliko zbritjen</button>
+            <div class="dsc-bb-more">
+              <button type="button" class="btn" id="dsc-bb-more" aria-haspopup="true" aria-expanded="false">Më shumë ▾</button>
+              <div class="dsc-bb-menu" hidden>
+                <button type="button" data-bb="feature">Shto në pop-up</button>
+                <button type="button" data-bb="unfeature">Hiq nga pop-up</button>
+                <button type="button" data-bb="clear" class="dsc-danger">Hiq zbritjen</button>
+              </div>
+            </div>
+          </div>
+          <p class="dsc-bb-preview" id="dsc-bb-preview"></p>
+        </div>
+      </section>
+
       <section class="admin-page" data-admin-page="orders" id="orders">
         <header class="admin-page-heading"><div><span class="admin-eyebrow">SHITJET</span><h1>Porositë</h1><p>Ndiq porositë, statuset dhe qarkullimin.</p></div></header>
         <section class="panel">
@@ -357,60 +480,6 @@
       </section>
     </main>
   </div>
-  <script src="./assets/js/main.js?v=20261203-i18n"></script>
+  <script src="./assets/js/main.js?v=20261203-discounts"></script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

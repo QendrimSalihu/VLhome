@@ -20,6 +20,12 @@ function parseCookies(cookieHeader) {
   return map;
 }
 
+/** true when the request carries a valid admin session cookie (no error otherwise). */
+export function isAdminRequest(req) {
+  const token = parseCookies(req.headers.cookie || "").get(env.adminCookieName) || "";
+  return verifyAdminToken(token).valid;
+}
+
 export function requireAdminAuth(req, _res, next) {
   const cookies = parseCookies(req.headers.cookie || "");
   const cookieToken = cookies.get(env.adminCookieName) || "";

@@ -149,6 +149,9 @@ export async function initDatabase() {
   if (!hasProductCol("title_en")) await db.exec("ALTER TABLE products ADD COLUMN title_en TEXT DEFAULT ''");
   if (!hasProductCol("description_en")) await db.exec("ALTER TABLE products ADD COLUMN description_en TEXT DEFAULT ''");
   if (!hasProductCol("source_image_sig")) await db.exec("ALTER TABLE products ADD COLUMN source_image_sig TEXT DEFAULT NULL");
+  // Discounts module: optional last day of a discount (YYYY-MM-DD, Skopje) and "show in the discounts pop-up".
+  if (!hasProductCol("discount_ends_at")) await db.exec("ALTER TABLE products ADD COLUMN discount_ends_at TEXT DEFAULT NULL");
+  if (!hasProductCol("promo_featured")) await db.exec("ALTER TABLE products ADD COLUMN promo_featured INTEGER NOT NULL DEFAULT 0");
 
   const categoryCols = await db.all("PRAGMA table_info(categories)");
   const hasCategoryCol = (name) => categoryCols.some((c) => c.name === name);
