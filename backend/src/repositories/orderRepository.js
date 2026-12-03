@@ -1,3 +1,4 @@
+import { phoneKeySql, skopjeSql, skopjeToday } from "../utils/skopjeTime.js";
 import { getDb } from "../database/connection.js";
 import { HttpError, badRequest } from "../utils/httpError.js";
 import crypto from "node:crypto";
@@ -238,7 +239,7 @@ export const orderRepository = {
       SELECT
         (SELECT COUNT(*) FROM orders) as total_orders,
         (SELECT COUNT(*) FROM orders WHERE TRIM(COALESCE(status, '')) IN ('Porosia e Pranuar', 'Pending', 'Confirmed')) as pending_orders,
-        (SELECT COUNT(*) FROM customers) as total_customers,
+        (SELECT COUNT(DISTINCT ${phoneKeySql("phone")}) FROM customers) as total_customers,
         (SELECT ROUND(COALESCE(SUM(CASE WHEN TRIM(COALESCE(status, '')) NOT IN ('E Anuluar', 'Cancelled')
           THEN (COALESCE(total, 0) - COALESCE(delivery_fee, 0))
           ELSE 0 END), 0), 2) FROM orders) as turnover_total_net,
@@ -246,8 +247,8 @@ export const orderRepository = {
           THEN (COALESCE(total, 0) - COALESCE(delivery_fee, 0))
           ELSE 0 END), 0), 2)
           FROM orders
-          WHERE DATE(created_at, 'localtime') = DATE('now', 'localtime')) as turnover_today_net
-    `);
+          WHERE date(${skopjeSql("created_at")}) = ?) as turnover_today_net
+    `, [skopjeToday()]);
 
     const withItems = orders.map((order) => ({
       ...order,

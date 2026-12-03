@@ -180,6 +180,27 @@ export async function initDatabase() {
     WHERE tracking_code IS NULL OR TRIM(tracking_code) = ''
   `);
 
+  // Shop behaviour (anonymous): visits with their source and device, product views, add-to-cart,
+  // searches and purchases. Validated by the controller; no personal data is stored.
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS shop_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL,
+      visitor_id TEXT NOT NULL DEFAULT '',
+      product_id INTEGER,
+      query TEXT,
+      results INTEGER,
+      source TEXT,
+      device TEXT,
+      value INTEGER,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_shop_events_type_created ON shop_events(type, created_at);
+    CREATE INDEX IF NOT EXISTS idx_shop_events_product ON shop_events(product_id, type);
+    CREATE INDEX IF NOT EXISTS idx_site_analytics_created ON site_analytics_events(created_at, event_type);
+    CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
+  `);
+
   // SQLite cannot alter a CHECK constraint: rebuild site_analytics_events once (all rows and ids
   // kept, one transaction) so it accepts the welcome-banner event types. Indexes are re-created below.
   const analyticsDef = await db.get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'site_analytics_events'");

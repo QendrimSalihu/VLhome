@@ -1198,11 +1198,99 @@ function sendAnalyticsEvent(eventType, pagePath) {
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
 }
 
+/*
+  Shop analytics (anonymous, first-party; nothing personal is sent). A visit starts when someone arrives and
+  ends after 30 minutes without opening a page; its source (Instagram, Facebook, Google, TikTok, WhatsApp,
+  other site, direct) and device are recorded once, and a later purchase carries that same source.
+*/
+const SHOP_VISIT_KEY = "vlera_shop_visit";
+const SHOP_VISIT_GAP_MS = 30 * 60 * 1000;
+
+function detectVisitSource() {
+  const params = new URLSearchParams(window.location.search);
+  const ua = navigator.userAgent || "";
+  const utm = String(params.get("utm_source") || "").toLowerCase();
+  if (utm) {
+    if (/insta|^ig$/.test(utm)) return "instagram";
+    if (/face|^fb$|meta/.test(utm)) return "facebook";
+    if (/google|gads|adwords/.test(utm)) return "google";
+    if (/tiktok/.test(utm)) return "tiktok";
+    if (/whats|^wa$/.test(utm)) return "whatsapp";
+    return "other";
+  }
+  if (/Instagram/i.test(ua)) return "instagram";
+  if (/FBAN|FBAV|FB_IAB/i.test(ua)) return "facebook";
+  if (/musical_ly|BytedanceWebview|TikTok/i.test(ua)) return "tiktok";
+  if (params.has("gclid") || params.has("gbraid") || params.has("wbraid")) return "google";
+  if (params.has("ttclid")) return "tiktok";
+  let host = "";
+  try { host = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ""; } catch { host = ""; }
+  if (host && host !== window.location.hostname.toLowerCase()) {
+    if (/instagram\./.test(host)) return "instagram";
+    if (/facebook\.|fb\.com|fb\.me/.test(host)) return "facebook";
+    if (/google\./.test(host)) return "google";
+    if (/tiktok\./.test(host)) return "tiktok";
+    if (/whatsapp\.|wa\.me/.test(host)) return "whatsapp";
+    return "other";
+  }
+  if (params.has("fbclid")) return "facebook";
+  return "direct";
+}
+
+function detectDevice() {
+  const ua = navigator.userAgent || "";
+  if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return "tablet";
+  if (/Mobi|iPhone|Android/i.test(ua)) return "mobile";
+  return "desktop";
+}
+
+function sendShopEvent(type, data = {}) {
+  if (isAdminPage()) return;
+  const body = JSON.stringify({
+    event_type: type,
+    page_path: `/${/^[a-z0-9-]+\.html$/.test(currentPageFile()) ? currentPageFile() : ""}`,
+    visitor_id: analyticsVisitorId(),
+    ...data
+  });
+  const url = `${API_BASE}/site-analytics/events`;
+  try {
+    if (navigator.sendBeacon?.(url, new Blob([body], { type: "application/json" }))) return;
+  } catch {
+    // fetch below
+  }
+  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
+}
+
+// the current visit; a new one starts (and is recorded) after 30 minutes away
+function currentShopVisit() {
+  let visit = null;
+  try { visit = JSON.parse(localStorage.getItem(SHOP_VISIT_KEY) || "null"); } catch { visit = null; }
+  const now = Date.now();
+  if (!visit || now - Number(visit.at || 0) > SHOP_VISIT_GAP_MS) {
+    visit = { source: detectVisitSource(), device: detectDevice(), at: now, fresh: true };
+  }
+  return visit;
+}
+
+function trackShopVisit() {
+  const visit = currentShopVisit();
+  if (visit.fresh) sendShopEvent("visit", { source: visit.source, device: visit.device });
+  try { localStorage.setItem(SHOP_VISIT_KEY, JSON.stringify({ source: visit.source, device: visit.device, at: Date.now() })); } catch { /* storage blocked */ }
+}
+
+const trackedOnce = new Set();
+function trackShopEventOnce(key, type, data) {
+  if (trackedOnce.has(key)) return;
+  trackedOnce.add(key);
+  sendShopEvent(type, data);
+}
+
 function bootSiteAnalytics() {
   if (isAdminPage()) return;
   const page = currentPageFile();
   if (page === "404.html" || !/^[a-z0-9-]+\.html$/.test(page)) return;
   const pagePath = `/${page}`;
+  trackShopVisit();
   sendAnalyticsEvent("page_view", pagePath);
   if (pagePath === "/contact.html") {
     document.querySelector("#contact-instagram-cta")?.addEventListener("click", () => {
@@ -1515,6 +1603,7 @@ function addToCart(product) {
   }
   else cart.push({ ...product, qty: 1, selected: true, cur: "MKD" });
   setCart(cart);
+  sendShopEvent("add_to_cart", { product_id: Number(product.id) });
   animateCartIcon();
   showInlineToast(t("added_to_cart"), "success");
 }
@@ -1895,6 +1984,15 @@ async function loadShopProducts({ append = false } = {}) {
     has_discount: state.shopFilters.discountOnly ? 1 : ""
   });
   const items = data.items || [];
+  const shopQuery = String(state.shopFilters.q || "").toLowerCase().trim();
+  if (!append && shopQuery.length >= 2) {
+    clearTimeout(window.__vlShopSearchTimer);
+    window.__vlShopSearchTimer = setTimeout(() => {
+      if (String(state.shopFilters.q || "").toLowerCase().trim() === shopQuery) {
+        trackShopEventOnce(`search:${shopQuery}`, "search", { query: shopQuery, results: Number(data.pagination?.total ?? items.length) });
+      }
+    }, 1500);
+  }
   state.shopProducts = append ? mergeUniqueProducts(state.shopProducts, items) : items;
   state.shopPagination = data.pagination || { page: 1, totalPages: 1, total: state.shopProducts.length, limit: state.shopFilters.limit };
   state.productTotal = Math.max(state.productTotal, Number(state.shopPagination.total || 0));
@@ -1918,6 +2016,7 @@ async function loadProductDetailsData() {
   const titleEl = document.querySelector("#product-title");
   if (!titleEl) return;
   const id = Number(window.__VLERA_PRODUCT_ID__ || (window.location.pathname.match(/\/p\/(\d+)/) || [])[1] || new URLSearchParams(window.location.search).get("id"));
+  if (id > 0) trackShopEventOnce(`pv:${id}`, "product_view", { product_id: id });
   if (!id) {
     state.productDetails = null;
     return;
@@ -1962,6 +2061,7 @@ async function loadSearchResultsData() {
   }
   const data = await fetchProductsPage({ page: 1, limit: 48, q, sort: "newest" });
   state.searchProducts = data.items || [];
+  trackShopEventOnce(`search:${q}`, "search", { query: q, results: Number(data.pagination?.total ?? state.searchProducts.length) });
 }
 
 async function loadWishlistProducts() {
@@ -2801,41 +2901,302 @@ async function loadAdminContactMessages({ append = false } = {}) {
 }
 
 async function loadAdminAnalytics() {
+  const root = document.querySelector("#an-root");
+  if (!root) return;
   const period = document.querySelector("#analytics-period")?.value || "30d";
-  if (!document.querySelector("#analytics-pages-body")) return;
+  root.setAttribute("aria-busy", "true");
+  root.classList.add("an-loading");
   try {
-    const data = await api(`/site-analytics/summary?period=${encodeURIComponent(period)}`);
-    const totals = data?.totals || {};
-    const number = (value) => Number(value || 0).toLocaleString("sq-AL");
-    const fields = {
-      "#analytics-page-views": totals.page_views,
-      "#analytics-unique-visitors": totals.unique_visitors,
-      "#analytics-contact-views": totals.contact_views,
-      "#analytics-instagram-clicks": totals.instagram_clicks
-    };
-    for (const [selector, value] of Object.entries(fields)) {
-      const element = document.querySelector(selector);
-      if (element) element.textContent = number(value);
-    }
-    const pageNames = {
-      "index.html": "Kryefaqja", "shop.html": "Dyqani", "categories.html": "Kategoritë",
-      "contact.html": "Kontakt", "about.html": "Rreth nesh", "offers.html": "Ofertat",
-      "cart.html": "Shporta", "checkout.html": "Plotësimi i porosisë",
-      "product.html": "Produkti", "wishlist.html": "Lista e dëshirave",
-      "search.html": "Kërkimi", "track-order.html": "Statusi i porosisë",
-      "order-success.html": "Konfirmimi i porosisë", "404.html": "Faqja nuk u gjet"
-    };
-    const pages = Array.isArray(data?.pages) ? data.pages : [];
-    document.querySelector("#analytics-pages-body").innerHTML = pages.length
-      ? pages.map((item) => {
-          const file = String(item.page_path || "").replace(/^\//, "");
-          return `<tr><td>${escapeHtml(pageNames[file] || file)}</td><td>${number(item.views)}</td></tr>`;
-        }).join("")
-      : `<tr><td colspan="2">Ende nuk ka vizita të regjistruara.</td></tr>`;
+    const data = await api(`/site-analytics/insights?period=${encodeURIComponent(period)}`);
+    root.innerHTML = renderAnalyticsPage(data);
+    bindAnalyticsTooltips(root);
   } catch (error) {
-    console.error("Analytics unavailable:", error);
-    document.querySelector("#analytics-pages-body").innerHTML = `<tr><td colspan="2">Statistikat nuk janë të disponueshme për momentin.</td></tr>`;
+    root.innerHTML = `<div class="panel an-empty">Statistikat nuk u ngarkuan: ${escapeHtml(error.message || "gabim")}. Provo përsëri.</div>`;
+  } finally {
+    root.removeAttribute("aria-busy");
+    root.classList.remove("an-loading");
   }
+}
+
+const AN_SOURCES = { instagram: "Instagram", facebook: "Facebook", google: "Google", tiktok: "TikTok", whatsapp: "WhatsApp", other: "Faqe të tjera", direct: "Direkt (shkruan adresën / link i ruajtur)" };
+const AN_DEVICES = { mobile: "Telefon", tablet: "Tablet", desktop: "Kompjuter" };
+const AN_WEEKDAYS = ["E diel", "E hënë", "E martë", "E mërkurë", "E enjte", "E premte", "E shtunë"];
+
+function anNum(v) {
+  return Math.round(Number(v || 0)).toLocaleString("de-DE");
+}
+
+function anDate(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : "";
+}
+
+// "▲ 12% krahasuar me periudhën para" - arrow and words, never color alone
+function anDelta(cur, prev, { suffix = "%", points = false } = {}) {
+  if (prev === null || prev === undefined || cur === null || cur === undefined) return "";
+  const a = Number(cur), b = Number(prev);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return "";
+  if (b === 0) return a > 0 ? `<span class="an-delta up">▲ e re krahasuar me periudhën para</span>` : "";
+  const diff = points ? Math.round((a - b) * 10) / 10 : Math.round(((a - b) / b) * 100);
+  if (diff === 0) return `<span class="an-delta">= njësoj si periudha para</span>`;
+  const up = diff > 0;
+  return `<span class="an-delta ${up ? "up" : "down"}">${up ? "▲" : "▼"} ${String(Math.abs(diff)).replace(".", ",")}${points ? " pikë" : suffix} ${up ? "më shumë" : "më pak"} se periudha para</span>`;
+}
+
+function anKpi(label, value, help, delta = "") {
+  return `<article class="an-kpi"><div class="an-kpi-label">${label}</div><div class="an-kpi-value">${value}</div>${delta}<p class="an-kpi-help">${help}</p></article>`;
+}
+
+// one-series bar chart from div bars (thin, 2px gap, rounded data end, hover tooltip)
+function anBars(rows, { height = 150, labels = [], unit = "", money: isMoney = false, ariaLabel = "" } = {}) {
+  const max = Math.max(1, ...rows.map((r) => Number(r.value) || 0));
+  const fmt = (v) => (isMoney ? money(v) : `${anNum(v)}${unit}`);
+  const bars = rows
+    .map((r) => {
+      const v = Number(r.value) || 0;
+      const h = v > 0 ? Math.max(2, Math.round((v / max) * 100)) : 0;
+      return `<div class="an-bar" data-tip="${escapeHtml(`${r.label}: ${fmt(v)}`)}" tabindex="0" aria-label="${escapeHtml(`${r.label}: ${fmt(v)}`)}"><span style="height:${h}%"></span></div>`;
+    })
+    .join("");
+  const axis = labels.length ? `<div class="an-axis">${labels.map((l) => `<span>${escapeHtml(l)}</span>`).join("")}</div>` : "";
+  return `<div class="an-chart" role="img" aria-label="${escapeHtml(ariaLabel)}">
+    <div class="an-chart-max">${fmt(max)}</div>
+    <div class="an-bars" style="height:${height}px">${bars}</div>
+    ${axis}
+  </div>`;
+}
+
+// every day of the period, also days with zero
+function anDaySeries(rows, key, days) {
+  const map = new Map(rows.map((r) => [r.d, Number(r[key]) || 0]));
+  const list = [];
+  const sk = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Skopje", year: "numeric", month: "2-digit", day: "2-digit" });
+  let count = days;
+  if (!count) {
+    const first = [...map.keys()].sort()[0];
+    count = first ? Math.min(400, Math.ceil((Date.now() - new Date(`${first}T12:00:00Z`).getTime()) / 86400000) + 1) : 30;
+  }
+  for (let i = count - 1; i >= 0; i--) {
+    const d = sk.format(new Date(Date.now() - i * 86400000));
+    list.push({ d, label: anDate(d), value: map.get(d) || 0 });
+  }
+  return list;
+}
+
+function anHBar(label, value, max, right, extra = "") {
+  const w = max > 0 ? Math.max(value > 0 ? 1.5 : 0, (value / max) * 100) : 0;
+  return `<div class="an-hrow"><div class="an-hlabel">${label}</div><div class="an-htrack"><span style="width:${w}%"></span></div><div class="an-hval">${right}</div>${extra}</div>`;
+}
+
+function anProductRows(list, cols) {
+  if (!list.length) return "";
+  return list
+    .map((p) => {
+      const img = productCardImage(p.image_path);
+      const cells = cols.map((c) => `<td class="num">${c(p)}</td>`).join("");
+      const stock = Number(p.stock_qty) <= 0 ? `<span class="an-tag warn">Pa stok</span>` : "";
+      const hidden = Number(p.is_active) === 0 ? `<span class="an-tag">Fshehur</span>` : "";
+      return `<tr>
+        <td><a class="an-prod" href="${escapeHtml(productHref(p))}" target="_blank" rel="noopener">
+          <img src="${escapeHtml(img.src)}" alt="" loading="lazy" width="44" height="44" onerror="this.onerror=null;this.src='${PLACEHOLDER_PRODUCT}'">
+          <span><b>${escapeHtml(p.title || "Produkt")}</b><small>${escapeHtml(p.category || "")} · ${money(Number(p.discount_price) > 0 ? p.discount_price : p.price)} ${stock}${hidden}</small></span>
+        </a></td>${cells}</tr>`;
+    })
+    .join("");
+}
+
+function anTable(title, help, head, rowsHtml, emptyText) {
+  return `<section class="panel an-card">
+    <h3>${title}</h3>${help ? `<p class="an-help">${help}</p>` : ""}
+    ${rowsHtml
+      ? `<div class="admin-table-scroll"><table class="table an-table"><thead><tr>${head.map((h, i) => `<th${i ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : `<p class="an-empty">${emptyText}</p>`}
+  </section>`;
+}
+
+// plain-language advice from the numbers
+function anAdvice(d) {
+  const out = [];
+  const nr = d.searches?.no_result || [];
+  if (nr.length) out.push(`Klientët kanë kërkuar <b>"${escapeHtml(nr[0].query)}"</b> ${anNum(nr[0].times)} herë dhe nuk kanë gjetur asgjë. Nëse e keni, shtojeni me këtë emër; nëse jo, mendoni ta sillni.`);
+  const oos = d.products?.wanted_out_of_stock || [];
+  if (oos.length) out.push(`<b>${escapeHtml(oos[0].title)}</b> nuk ka stok, por u shikua ${anNum(oos[0].views)} herë. Furnizojeni sa më shpejt.`);
+  const nb = d.products?.viewed_not_bought || [];
+  if (nb.length) out.push(`<b>${escapeHtml(nb[0].title)}</b> u shikua ${anNum(nb[0].views)} herë pa asnjë porosi. Kontrolloni çmimin, fotot dhe përshkrimin.`);
+  const hours = [...(d.by_hour || [])].sort((a, b) => b.orders - a.orders);
+  if (hours.length && hours[0].orders > 1) out.push(`Porositë vijnë më shumë rreth orës <b>${String(hours[0].h).padStart(2, "0")}:00</b>. Postoni në Instagram/Facebook rreth një orë më herët.`);
+  const wd = [...(d.by_weekday || [])].sort((a, b) => b.orders - a.orders);
+  if (wd.length && wd[0].orders > 1) out.push(`Dita më e mirë e shitjes: <b>${AN_WEEKDAYS[wd[0].wd]}</b>. Ofertat nisini një ditë më parë.`);
+  const f = d.funnel || {};
+  if (f.reached_checkout > 0 && f.ordered >= 0) {
+    const lost = Math.max(0, f.reached_checkout - f.ordered);
+    if (lost > 0) out.push(`${anNum(lost)} vizitorë arritën te forma e porosisë dhe nuk porositën. Mbajeni formën sa më të shkurtër dhe tregoni qartë pagesën në dorëzim dhe afatin e dërgesës.`);
+  }
+  if (d.kpis?.all_time_repeaters >= 0 && d.kpis?.all_time_customers > 0) {
+    const share = Math.round((d.kpis.all_time_repeaters / d.kpis.all_time_customers) * 100);
+    out.push(`${anNum(d.kpis.all_time_repeaters)} nga ${anNum(d.kpis.all_time_customers)} klientë (${share}%) kanë blerë më shumë se një herë. Një mesazh falënderimi me ofertë për blerjen e radhës i rrit këta klientë.`);
+  }
+  return out;
+}
+
+function renderAnalyticsPage(d) {
+  const k = d.kpis || {};
+  const p = d.previous;
+  const since = d.tracking?.shop_events_since;
+  const newDataNote = since
+    ? `Burimet, pajisjet, shikimet e produkteve, shporta dhe kërkimet numërohen nga <b>${anDate(since)}</b>.`
+    : "Burimet, pajisjet, shikimet e produkteve, shporta dhe kërkimet fillojnë të numërohen nga sot.";
+  const periodName = { "7d": "7 ditët e fundit", "30d": "30 ditët e fundit", "90d": "90 ditët e fundit", all: "gjithë kohën" }[d.period] || "";
+
+  const kpis = `<section class="an-kpis" aria-label="Treguesit kryesorë">
+    ${anKpi("Vizitorë", anNum(k.visitors), "Njerëz (shfletues) të ndryshëm që hynë në faqe.", p?.visits_complete ? anDelta(k.visitors, p.visitors) : "")}
+    ${anKpi("Porosi", anNum(k.orders), `Pa të anuluarat${k.cancelled ? ` (${anNum(k.cancelled)} të anuluara)` : ""}.`, p ? anDelta(k.orders, p.orders) : "")}
+    ${anKpi("Qarkullimi", money(k.revenue), "Vlera e produkteve, pa postën.", p ? anDelta(k.revenue, p.revenue) : "")}
+    ${anKpi("Vlera mesatare e porosisë", money(k.average_order), "Sa shpenzon mesatarisht një klient.", p ? anDelta(k.average_order, p.average_order) : "")}
+    ${anKpi("Sa vizitorë porositën", k.conversion === null || k.conversion === undefined ? "—" : `${String(k.conversion).replace(".", ",")}%`, "Porosi / vizitorë. Në dyqanet online 1–3% është normale.", p?.visits_complete ? anDelta(k.conversion, p.conversion, { points: true }) : "")}
+    ${anKpi("Klientë që kthehen", `${anNum(k.returning_customers)} <small>nga ${anNum(k.customers)}</small>`, "Klientë të kësaj periudhe që kishin blerë edhe më parë (njihen nga numri i telefonit).")}
+  </section>`;
+
+  const visitsDaily = anDaySeries(d.daily?.visits || [], "visitors", d.days);
+  const ordersDaily = anDaySeries(d.daily?.orders || [], "orders", d.days);
+  const revenueDaily = anDaySeries(d.daily?.orders || [], "revenue", d.days);
+  const edgeLabels = (s) => (s.length ? [s[0].label, s[Math.floor(s.length / 2)].label, s[s.length - 1].label] : []);
+  const charts = `<div class="an-grid">
+    <section class="panel an-card"><h3>Vizitorët çdo ditë</h3>${anBars(visitsDaily, { labels: edgeLabels(visitsDaily), ariaLabel: "Vizitorët çdo ditë" })}</section>
+    <section class="panel an-card"><h3>Porositë çdo ditë</h3>${anBars(ordersDaily, { labels: edgeLabels(ordersDaily), ariaLabel: "Porositë çdo ditë" })}</section>
+    <section class="panel an-card an-span-2"><h3>Qarkullimi çdo ditë</h3>${anBars(revenueDaily, { labels: edgeLabels(revenueDaily), money: true, height: 120, ariaLabel: "Qarkullimi çdo ditë" })}</section>
+  </div>`;
+
+  const f = d.funnel || {};
+  const steps = [
+    ["Hynë në faqe", f.visitors],
+    ["Shikuan një produkt", f.viewed_product],
+    ["Shtuan në shportë", f.added_to_cart, !since],
+    ["Hapën formën e porosisë", f.reached_checkout],
+    ["Porositën", f.ordered]
+  ];
+  const funnel = `<section class="panel an-card">
+    <h3>Rruga e klientit deri te porosia</h3>
+    <p class="an-help">Sa nga vizitorët arrijnë në çdo hap. Ku bie shumë, aty humbni klientë.</p>
+    ${steps.map(([label, n, pending], i) => {
+      const share = f.visitors ? Math.round((Number(n) / Number(f.visitors)) * 1000) / 10 : 0;
+      const right = pending ? `<span class="an-muted">nga sot</span>` : `<b>${anNum(n)}</b>${i ? ` <small>${String(share).replace(".", ",")}% e vizitorëve</small>` : ""}`;
+      return anHBar(label, pending ? 0 : Number(n) || 0, Number(f.visitors) || 1, right);
+    }).join("")}
+  </section>`;
+
+  const advice = anAdvice(d);
+  const adviceHtml = `<section class="panel an-card an-advice">
+    <h3>Çfarë tregojnë numrat</h3>
+    ${advice.length ? `<ul>${advice.map((a) => `<li>${a}</li>`).join("")}</ul>` : `<p class="an-empty">Ende pa mjaftueshëm të dhëna për këshilla.</p>`}
+  </section>`;
+
+  const pr = d.products || {};
+  const mostViewed = anTable("Produktet më të kërkuara", "Sa herë u hap produkti, sa herë u shtua në shportë dhe sa u shit.",
+    ["Produkti", "Shikime", "Në shportë", "Shitur", "Porositën"],
+    anProductRows(pr.most_viewed || [], [(x) => anNum(x.views), (x) => anNum(x.carts), (x) => anNum(x.sold), (x) => `${String(x.view_to_order).replace(".", ",")}%`]),
+    since ? "Ende pa shikime në këtë periudhë." : "Shikimet e produkteve numërohen nga sot. Kthehuni pas disa ditësh.");
+  const best = anTable("Më të shiturat", "Sipas copëve të shitura (pa porositë e anuluara).",
+    ["Produkti", "Copë", "Porosi", "Qarkullimi"],
+    anProductRows(pr.best_sellers || [], [(x) => anNum(x.sold), (x) => anNum(x.orders), (x) => money(x.revenue)]),
+    "Nuk ka shitje në këtë periudhë.");
+  const notBought = anTable("Shikohen shumë, por nuk blihen", "Kontrolloni çmimin, fotot, përshkrimin dhe stokun e tyre.",
+    ["Produkti", "Shikime", "Në shportë"],
+    anProductRows(pr.viewed_not_bought || [], [(x) => anNum(x.views), (x) => anNum(x.carts)]),
+    since ? "Asnjë produkt i shikuar shumë pa shitje. Shumë mirë." : "Numërohet nga sot.");
+  const oos = anTable("Kërkohen, por nuk kanë stok", "Klientët i duan, por nuk mund t'i blejnë: furnizojini të parat.",
+    ["Produkti", "Shikime", "Në shportë"],
+    anProductRows(pr.wanted_out_of_stock || [], [(x) => anNum(x.views), (x) => anNum(x.carts)]),
+    since ? "Asnjë produkt pa stok nuk u kërkua." : "Numërohet nga sot.");
+
+  const cats = d.categories || [];
+  const catMax = Math.max(1, ...cats.map((c) => c.revenue));
+  const catHtml = `<section class="panel an-card"><h3>Kategoritë</h3><p class="an-help">Qarkullimi për çdo kategori, me shikimet dhe shportat.</p>
+    ${cats.length ? cats.map((c) => anHBar(escapeHtml(c.category), c.revenue, catMax, `<b>${money(c.revenue)}</b> <small>${anNum(c.sold)} copë · ${anNum(c.views)} shikime</small>`)).join("") : `<p class="an-empty">Nuk ka të dhëna.</p>`}
+  </section>`;
+
+  const s = d.searches || {};
+  const st = s.totals || {};
+  const searchTop = anTable("Çfarë kërkojnë klientët",
+    st.searches ? `${anNum(st.searches)} kërkime, ${anNum(st.no_result)} pa asnjë rezultat.` : "",
+    ["Fjala e kërkuar", "Herë", "Njerëz", "Rezultate"],
+    (s.top || []).map((r) => `<tr><td>${escapeHtml(r.query)}</td><td class="num">${anNum(r.times)}</td><td class="num">${anNum(r.people)}</td><td class="num">${Number(r.results) === 0 ? '<span class="an-tag warn">0</span>' : anNum(r.results)}</td></tr>`).join(""),
+    since ? "Ende pa kërkime në këtë periudhë." : "Kërkimet numërohen nga sot.");
+  const searchNone = anTable("Kërkime pa rezultat: produkte që ju mungojnë",
+    "Këto i kërkuan klientët dhe nuk gjetën asgjë. Janë idetë më të mira për produkte të reja, ose emra që duhen shtuar te produktet ekzistuese.",
+    ["Fjala e kërkuar", "Herë", "Njerëz"],
+    (s.no_result || []).map((r) => `<tr><td><b>${escapeHtml(r.query)}</b></td><td class="num">${anNum(r.times)}</td><td class="num">${anNum(r.people)}</td></tr>`).join(""),
+    since ? "Çdo kërkim gjeti produkte. Shumë mirë." : "Numërohet nga sot.");
+
+  const src = d.sources || [];
+  const srcMax = Math.max(1, ...src.map((x) => x.visits));
+  const sourcesHtml = `<section class="panel an-card"><h3>Nga vijnë klientët</h3><p class="an-help">Vizita sipas burimit, dhe sa porosi solli secili.</p>
+    ${src.length ? src.map((x) => anHBar(AN_SOURCES[x.source] || escapeHtml(x.source), x.visits, srcMax, `<b>${anNum(x.visits)}</b> vizita <small>${anNum(x.orders)} porosi${x.orders ? ` · ${money(x.revenue)}` : ""}</small>`)).join("") : `<p class="an-empty">${since ? "Ende pa vizita të reja." : "Burimet numërohen nga sot."}</p>`}
+  </section>`;
+  const dev = d.devices || [];
+  const devTotal = dev.reduce((a, x) => a + x.visits, 0);
+  const devicesHtml = `<section class="panel an-card"><h3>Pajisjet</h3>
+    ${dev.length ? dev.map((x) => anHBar(AN_DEVICES[x.device] || escapeHtml(x.device), x.visits, devTotal, `<b>${Math.round((x.visits / Math.max(1, devTotal)) * 100)}%</b> <small>${anNum(x.visits)} vizita · ${anNum(x.orders)} porosi</small>`)).join("") : `<p class="an-empty">${since ? "Ende pa vizita të reja." : "Numërohet nga sot."}</p>`}
+  </section>`;
+
+  const cities = d.cities || [];
+  const cityMax = Math.max(1, ...cities.map((c) => c.orders));
+  const citiesHtml = `<section class="panel an-card"><h3>Qytetet që porositin më shumë</h3>
+    ${cities.length ? cities.map((c) => anHBar(escapeHtml(c.city), c.orders, cityMax, `<b>${anNum(c.orders)}</b> porosi <small>${money(c.revenue)}</small>`)).join("") : `<p class="an-empty">Nuk ka porosi në këtë periudhë.</p>`}
+  </section>`;
+
+  const hourMap = new Map((d.by_hour || []).map((h) => [Number(h.h), h.orders]));
+  const hours = Array.from({ length: 24 }, (_, h) => ({ label: `${String(h).padStart(2, "0")}:00`, value: hourMap.get(h) || 0 }));
+  const wdMap = new Map((d.by_weekday || []).map((w) => [Number(w.wd), w.orders]));
+  const week = [1, 2, 3, 4, 5, 6, 0].map((wd) => ({ label: AN_WEEKDAYS[wd], value: wdMap.get(wd) || 0 }));
+  const timeHtml = `<div class="an-grid">
+    <section class="panel an-card"><h3>Në cilën orë porositin</h3><p class="an-help">Ora e Shkupit.</p>${anBars(hours, { height: 110, labels: ["00:00", "06:00", "12:00", "18:00", "23:00"], unit: " porosi", ariaLabel: "Porositë sipas orës" })}</section>
+    <section class="panel an-card"><h3>Në cilën ditë porositin</h3><p class="an-help">&nbsp;</p>${anBars(week, { height: 110, labels: ["Hën", "Mar", "Mër", "Enj", "Pre", "Sht", "Die"], unit: " porosi", ariaLabel: "Porositë sipas ditës së javës" })}</section>
+  </div>`;
+
+  return `
+    <p class="an-period-note">Periudha: <b>${periodName}</b>. Krahasimi bëhet me të njëjtën periudhë para saj. Klientët dallohen nga numri i telefonit.</p>
+    ${kpis}
+    ${adviceHtml}
+    ${charts}
+    <div class="an-grid">${funnel}${sourcesHtml}</div>
+    <h2 class="an-section-title">Çfarë kërkojnë klientët</h2>
+    ${mostViewed}
+    <div class="an-grid">${searchNone}${searchTop}</div>
+    ${oos}
+    ${notBought}
+    <h2 class="an-section-title">Çfarë shitet</h2>
+    ${best}
+    ${catHtml}
+    <h2 class="an-section-title">Kush dhe kur blen</h2>
+    <div class="an-grid">${citiesHtml}${devicesHtml}</div>
+    ${timeHtml}
+    <p class="an-footnote">${newDataNote} Vizitat numërohen nga ${anDate(d.tracking?.visits_since) || "dita e aktivizimit"}; porositë, qytetet, orët dhe klientët që kthehen llogariten nga të gjitha porositë. Nuk ruhet asnjë e dhënë personale e vizitorëve.</p>`;
+}
+
+function bindAnalyticsTooltips(root) {
+  let tip = document.querySelector("#an-tip");
+  if (!tip) {
+    tip = document.createElement("div");
+    tip.id = "an-tip";
+    tip.setAttribute("role", "tooltip");
+    document.body.appendChild(tip);
+  }
+  const show = (el, x, y) => {
+    tip.textContent = el.dataset.tip || "";
+    tip.classList.add("show");
+    const r = tip.getBoundingClientRect();
+    tip.style.left = `${Math.min(window.innerWidth - r.width - 8, Math.max(8, x - r.width / 2))}px`;
+    tip.style.top = `${Math.max(8, y - r.height - 12)}px`;
+  };
+  const hide = () => tip.classList.remove("show");
+  root.querySelectorAll("[data-tip]").forEach((el) => {
+    el.addEventListener("pointerenter", (e) => show(el, e.clientX, el.getBoundingClientRect().top));
+    el.addEventListener("pointermove", (e) => show(el, e.clientX, el.getBoundingClientRect().top));
+    el.addEventListener("pointerleave", hide);
+    el.addEventListener("focus", () => { const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top); });
+    el.addEventListener("blur", hide);
+  });
 }
 
 async function loadAdminWhatsAppMessages({ append = false } = {}) {
@@ -3675,6 +4036,8 @@ async function bootCheckout() {
 
     try {
       const createdOrder = await api("/orders", { method: "POST", body: JSON.stringify(payload) });
+      const visit = currentShopVisit();
+      sendShopEvent("purchase", { value: Math.max(0, Number(createdOrder?.subtotal ?? createdOrder?.total ?? 0)), source: visit.source, device: visit.device });
       const remaining = cart.filter((x) => x.selected === false);
       setCart(remaining);
       const trackingCode = encodeURIComponent(String(createdOrder?.tracking_code || ""));
@@ -3861,6 +4224,7 @@ async function bootAdmin() {
   }
   bootAdminNavigation();
   document.querySelector("#analytics-period")?.addEventListener("change", loadAdminAnalytics);
+  document.querySelector("#analytics-refresh")?.addEventListener("click", loadAdminAnalytics);
   const ordersSearch = document.querySelector("#admin-orders-search");
   const ordersStatus = document.querySelector("#admin-orders-status");
   const ordersMore = document.querySelector("#orders-more");

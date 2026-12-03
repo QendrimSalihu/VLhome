@@ -5,8 +5,8 @@
   <meta name="robots" content="noindex, follow">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Admin | VLERA</title>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261204-order-price">
-  <link rel="stylesheet" href="./assets/css/admin.css?v=20261204-order-price">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261204-analytics">
+  <link rel="stylesheet" href="./assets/css/admin.css?v=20261204-analytics">
 </head>
 <body class="admin-body">
   <section id="admin-auth-screen" class="admin-auth-screen">
@@ -371,32 +371,21 @@
       </section>
 
       <section class="admin-page" data-admin-page="analytics" id="analytics">
-        <header class="admin-page-heading"><div><span class="admin-eyebrow">VIZITAT</span><h1>Statistikat e faqes</h1><p>Këtu sheh sa njerëz kanë hyrë në faqe dhe çfarë kanë hapur.</p></div></header>
-        <div class="admin-top">
-          <strong>Çfarë ka ndodhur në faqe</strong>
-          <label for="analytics-period">Shiko për
-            <select id="analytics-period">
-              <option value="7d">7 ditët e fundit</option>
-              <option value="30d" selected>30 ditët e fundit</option>
-              <option value="all">Gjithë koha</option>
-            </select>
-          </label>
-        </div>
-        <section class="kpi" aria-label="Statistikat e faqes">
-          <article class="card"><div>Hapje të faqeve</div><h3 id="analytics-page-views">—</h3><p class="analytics-help">Sa herë u hapën faqet gjithsej. Një person mund të hapë disa faqe.</p></article>
-          <article class="card"><div>Vizitorë të ndryshëm</div><h3 id="analytics-unique-visitors">—</h3><p class="analytics-help">Përafërsisht sa shfletues të ndryshëm kanë hyrë.</p></article>
-          <article class="card"><div>Hapje të Kontaktit</div><h3 id="analytics-contact-views">—</h3><p class="analytics-help">Sa herë u hap faqja Kontakt.</p></article>
-          <article class="card"><div>Klikime në Instagram</div><h3 id="analytics-instagram-clicks">—</h3><p class="analytics-help">Sa herë u klikua butoni i Instagramit te Kontakt.</p></article>
-        </section>
-        <p class="analytics-note">Klikimi në Instagram nuk tregon nëse personi ka dërguar mesazh. Këta numra regjistrohen vetëm nga dita kur u aktivizuan statistikat.</p>
-        <section class="panel">
-          <h3 style="margin-top:0">Faqet që u hapën më shumë</h3>
-          <p class="analytics-help">Këta numra tregojnë hapjet e faqeve, jo sa porosi janë bërë.</p>
-          <div class="admin-table-scroll"><table class="table">
-            <thead><tr><th>Faqja</th><th>Sa herë u hap</th></tr></thead>
-            <tbody id="analytics-pages-body"><tr><td colspan="2">Duke ngarkuar...</td></tr></tbody>
-          </table></div>
-        </section>
+        <header class="admin-page-heading">
+          <div><span class="admin-eyebrow">ANALITIKA</span><h1>Statistikat</h1><p>Çfarë kërkojnë klientët, nga vijnë, çfarë blejnë dhe kur.</p></div>
+          <div class="an-controls">
+            <label for="analytics-period">Periudha
+              <select id="analytics-period">
+                <option value="7d">7 ditët e fundit</option>
+                <option value="30d" selected>30 ditët e fundit</option>
+                <option value="90d">90 ditët e fundit</option>
+                <option value="all">Gjithë koha</option>
+              </select>
+            </label>
+            <button class="btn" type="button" id="analytics-refresh">Përditëso</button>
+          </div>
+        </header>
+        <div id="an-root" class="an-root"><div class="panel an-empty">Duke ngarkuar statistikat...</div></div>
       </section>
 
       <section class="admin-page" data-admin-page="whatsapp-messages" id="whatsapp-messages">
@@ -480,6 +469,6 @@
       </section>
     </main>
   </div>
-  <script src="./assets/js/main.js?v=20261204-order-price"></script>
+  <script src="./assets/js/main.js?v=20261204-analytics"></script>
 </body>
 </html>
