@@ -1,0 +1,11 @@
+# Keeps editors and scripts from re-encoding files (see commit 97a416a: a Windows-1252
+# round-trip garbled every non-ASCII character in main.js). Save everything as UTF-8 without BOM.
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+
+[*.{html,css,js,json,md,yaml,yml}]
+indent_style = space
+indent_size = 2

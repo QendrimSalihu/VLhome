@@ -1475,7 +1475,7 @@ function productCardImage(path) {
   if (!original) return { src: PLACEHOLDER_PRODUCT, srcset: "", fallback: "" };
   const prefix = `${UPLOADS_ORIGIN}/uploads/`;
   const file = original.startsWith(prefix) ? original.slice(prefix.length) : "";
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,180}.(webp|jpe?g|png)$/i.test(file)) return { src: original, srcset: "", fallback: "" };
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,180}\.(webp|jpe?g|png)$/i.test(file)) return { src: original, srcset: "", fallback: "" };
   const small = `${UPLOADS_ORIGIN}/media/360/${file}`;
   return { src: small, srcset: `${small} 360w, ${UPLOADS_ORIGIN}/media/720/${file} 720w`, fallback: original };
 }
