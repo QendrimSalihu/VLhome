@@ -5,6 +5,7 @@ import { burnPasswordCheck, hashPassword, hashToken, newToken, verifyPassword } 
 import { ok, created } from "../utils/apiResponse.js";
 import { HttpError } from "../utils/httpError.js";
 import {
+  SHOP_ORIGINS,
   clearCustomerCookie,
   currentAccount,
   customerSessionToken,
@@ -55,12 +56,14 @@ async function startSession(req, res, accountId) {
   return accountRepository.publicById(accountId);
 }
 
+// Address of the shop in reset links: always the public domain in production.
 function shopOrigin() {
+  if (env.isProduction) return SHOP_ORIGINS[0];
   const first = String(env.frontendOrigin || "")
     .split(",")
     .map((x) => x.trim())
     .find((x) => x && x !== "*");
-  return first || "https://www.vlerahome.com";
+  return first || SHOP_ORIGINS[0];
 }
 
 export const accountController = {

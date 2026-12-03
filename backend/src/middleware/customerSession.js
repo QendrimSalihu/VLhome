@@ -36,11 +36,15 @@ export async function currentAccount(req) {
   Requests that change something must come from the shop itself. Browsers always send Origin on
   cross-site POST/PATCH/DELETE; together with the SameSite cookie this blocks forged requests.
 */
+// The shop's own domains are always allowed (FRONTEND_ORIGIN may list only other addresses).
+export const SHOP_ORIGINS = ["https://www.vlerahome.com", "https://vlerahome.com"];
+
 function allowedOrigins() {
-  return String(env.frontendOrigin || "")
+  const configured = String(env.frontendOrigin || "")
     .split(",")
     .map((x) => x.trim())
     .filter((x) => x && x !== "*");
+  return [...SHOP_ORIGINS, ...configured];
 }
 
 function isLocalOrigin(origin) {
