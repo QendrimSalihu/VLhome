@@ -626,3 +626,30 @@ body.dsc-bar-open .admin-main { padding-bottom: 170px; }
 .admin-body .admin-main .an-root .panel,.admin-body .admin-main .an-root .panel + .panel{margin:0 !important}
 .an-grid{align-items:start}
 .an-tag{width:max-content}
+
+/* Llogaritë e klientëve */
+.acc-admin-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width: 1100px){.acc-admin-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width: 640px){.acc-admin-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.acc-admin-requests{border-color:#ecd39b !important;background:#fffaf0 !important}
+.acc-admin-requests[hidden]{display:none}
+.acc-admin-note{margin:0 0 12px;color:#6a5a3a;font-size:13.5px;line-height:1.5}
+.acc-admin-flag{background:#fff1d6;color:#8a5a00;margin-top:4px;display:inline-block}
+.acc-admin-actions{white-space:nowrap}
+.acc-admin-actions .btn{padding:8px 12px;font-size:12px}
+.btn-danger{background:#fff;border-color:#e3a5a5;color:#b03030}
+.btn-danger:hover{background:#fdecec}
+#admin-accounts .admin-list-controls{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:12px}
+#admin-accounts .admin-list-controls .btn:disabled{opacity:.45;cursor:default}
+.acc-reset-overlay{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:18px;background:rgba(9,25,22,.55)}
+.acc-reset-overlay[hidden]{display:none}
+.acc-reset-modal{width:min(560px,100%);background:#fff;border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.acc-reset-modal h3{margin:0 0 6px}
+.acc-reset-url{display:flex;gap:8px;margin:12px 0}
+.acc-reset-url input{flex:1;min-width:0;height:42px;padding:0 10px;border:1px solid #d8d0c2;border-radius:10px;font-size:13px}
+.acc-reset-actions{display:flex;gap:8px;flex-wrap:wrap}
+.acc-reset-actions a.btn{text-decoration:none}
+#admin-accounts .table{font-size:13px}
+#admin-accounts .table td:nth-child(2){word-break:break-all;min-width:150px}
+.acc-admin-actions{white-space:normal;min-width:120px}
+.acc-admin-actions .btn{display:block;width:100%;margin:3px 0;text-align:center}

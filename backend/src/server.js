@@ -99,6 +99,9 @@ async function start() {
       const a1 = await db.run("DELETE FROM shop_events WHERE created_at < datetime('now', '-25 months')");
       const a2 = await db.run("DELETE FROM site_analytics_events WHERE created_at < datetime('now', '-25 months')");
       const n = Number(a1?.changes || 0) + Number(a2?.changes || 0);
+      // expired customer sign-ins and used/expired password links
+      await db.run("DELETE FROM account_sessions WHERE expires_at <= datetime('now')");
+      await db.run("DELETE FROM account_password_resets WHERE used_at IS NOT NULL OR expires_at <= datetime('now', '-7 days')");
       if (n) console.log(`Analytics retention: removed ${n} events older than 25 months.`);
     } catch (error) {
       console.warn(`Analytics retention skipped: ${error.message}`);

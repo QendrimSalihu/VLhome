@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { currentAccount } from "../middleware/customerSession.js";
 import { orderService } from "../services/orderService.js";
 import { created, ok } from "../utils/apiResponse.js";
 
@@ -67,7 +68,8 @@ export const orderController = {
   },
   async create(req, res) {
     const payload = createSchema.parse(req.body);
-    return created(res, await orderService.create(payload));
+    const account = await currentAccount(req);
+    return created(res, await orderService.create({ ...payload, account_id: account?.id || null }));
   },
   async bulkStatus(req, res) {
     const body = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(500) }).merge(statusSchema).parse(req.body || {});

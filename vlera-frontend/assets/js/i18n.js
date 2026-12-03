@@ -75,6 +75,10 @@
     "Të gjitha kategoritë e VLERA Luxury Home: enë kuzhine, gota, pjata, dekor, organizim, banjo, kopsht dhe më shumë.": ["Сите категории на VLERA Luxury Home: кујнски садови, чаши, чинии, декор, организација, бања, градина и повеќе.","All VLERA Luxury Home categories: cookware, glasses, plates, decor, storage, bathroom, garden and more."],
     "Njihuni me VLERA Luxury Home – brand për shtëpi me stil, cilësi dhe shërbim premium në Maqedoni.": ["Запознајте ја VLERA Luxury Home – бренд за дом со стил, квалитет и премиум услуга во Македонија.","Meet VLERA Luxury Home – a home brand for style, quality and premium service in North Macedonia."],
     "Kontaktoni VLERA Luxury Home përmes WhatsApp, Instagram ose email – ju përgjigjemi shpejt.": ["Контактирајте ја VLERA Luxury Home преку WhatsApp, Instagram или е-пошта – брзо одговараме.","Contact VLERA Luxury Home via WhatsApp, Instagram or email – we reply quickly."],
+    "Llogaria ime": ["Мојата сметка", "My account"],
+    "Llogaria ime | VLERA": ["Мојата сметка | VLERA", "My account | VLERA"],
+    "Hyr / Regjistrohu": ["Најава / Регистрација", "Sign in / Register"],
+    "Llogaria ime në VLERA Luxury Home: porositë tuaja, statusi dhe të dhënat e dërgesës.": ["Мојата сметка во VLERA Luxury Home: вашите нарачки, статусот и податоците за достава.", "My account at VLERA Luxury Home: your orders, their status and delivery details."],
     "Politika e privatësisë": ["Политика за приватност", "Privacy Policy"],
     "Politika e privatësisë | VLERA": ["Политика за приватност | VLERA", "Privacy Policy | VLERA"],
     "Shfaq hartën": ["Прикажи ја мапата", "Show the map"],
@@ -421,6 +425,8 @@
   // ---------------------------------------------------------------- switcher
   var LABELS = { mk: "МК", sq: "SQ", en: "EN" };
   var NAMES = { mk: "Македонски", sq: "Shqip", en: "English" };
+  var FLAGS = { mk: "/assets/flags/lang-mk.svg", sq: "/assets/flags/lang-sq.svg", en: "/assets/flags/lang-en.svg" };
+  var LANG_WORD = { mk: "Јазик", sq: "Gjuha", en: "Language" };
 
   function setLang(lang) {
     if (LANGS.indexOf(lang) < 0 || lang === LANG) return;
@@ -430,19 +436,36 @@
     window.location.replace(url.toString());
   }
 
+  function flagImg(l) {
+    var img = document.createElement("img");
+    img.className = "lang-flag";
+    img.src = FLAGS[l];
+    img.alt = "";
+    img.width = 20;
+    img.height = 15;
+    img.decoding = "async";
+    img.setAttribute("aria-hidden", "true");
+    return img;
+  }
+
+  // All three languages side by side (desktop header, mobile menu).
   function buildSwitcher(extraClass) {
     var wrap = document.createElement("div");
     wrap.className = "lang-switcher" + (extraClass ? " " + extraClass : "");
     wrap.setAttribute("role", "group");
     wrap.setAttribute("data-no-i18n", "");
-    wrap.setAttribute("aria-label", LANG === "mk" ? "Јазик" : LANG === "en" ? "Language" : "Gjuha");
+    wrap.setAttribute("aria-label", LANG_WORD[LANG]);
     LANGS.forEach(function (l) {
       var b = document.createElement("button");
       b.type = "button";
       b.className = "lang-switcher__btn" + (l === LANG ? " is-active" : "");
-      b.textContent = LABELS[l];
+      b.appendChild(flagImg(l));
+      var code = document.createElement("span");
+      code.textContent = LABELS[l];
+      b.appendChild(code);
       b.title = NAMES[l];
       b.setAttribute("lang", l);
+      b.setAttribute("aria-label", NAMES[l]);
       b.setAttribute("aria-pressed", l === LANG ? "true" : "false");
       b.addEventListener("click", function () { setLang(l); });
       wrap.appendChild(b);
@@ -450,10 +473,81 @@
     return wrap;
   }
 
+  // Compact flag button with a list (phone header, where space is short).
+  function buildPicker() {
+    var wrap = document.createElement("div");
+    wrap.className = "lang-pick";
+    wrap.setAttribute("data-no-i18n", "");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "lang-pick__btn";
+    btn.setAttribute("aria-haspopup", "true");
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-label", LANG_WORD[LANG] + ": " + NAMES[LANG]);
+    btn.appendChild(flagImg(LANG));
+    var code = document.createElement("span");
+    code.className = "lang-pick__code";
+    code.textContent = LABELS[LANG];
+    btn.appendChild(code);
+    var caret = document.createElement("span");
+    caret.className = "lang-pick__caret";
+    caret.setAttribute("aria-hidden", "true");
+    btn.appendChild(caret);
+    var menu = document.createElement("div");
+    menu.className = "lang-pick__menu";
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+    LANGS.forEach(function (l) {
+      var item = document.createElement("button");
+      item.type = "button";
+      item.className = "lang-pick__item" + (l === LANG ? " is-active" : "");
+      item.setAttribute("role", "menuitemradio");
+      item.setAttribute("aria-checked", l === LANG ? "true" : "false");
+      item.setAttribute("lang", l);
+      item.appendChild(flagImg(l));
+      var name = document.createElement("span");
+      name.textContent = NAMES[l];
+      item.appendChild(name);
+      item.addEventListener("click", function () {
+        if (l === LANG) close(); else setLang(l);
+      });
+      menu.appendChild(item);
+    });
+    function open() {
+      menu.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+      var active = menu.querySelector(".is-active");
+      if (active) active.focus();
+      document.addEventListener("click", outside, true);
+      document.addEventListener("keydown", onKey);
+    }
+    function close() {
+      menu.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("click", outside, true);
+      document.removeEventListener("keydown", onKey);
+    }
+    function outside(e) { if (!wrap.contains(e.target)) close(); }
+    function onKey(e) {
+      if (e.key === "Escape") { close(); btn.focus(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      var items = Array.prototype.slice.call(menu.querySelectorAll(".lang-pick__item"));
+      var i = items.indexOf(document.activeElement);
+      var next = items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
+      if (next) { e.preventDefault(); next.focus(); }
+    }
+    btn.addEventListener("click", function () { if (menu.hidden) open(); else close(); });
+    wrap.appendChild(btn);
+    wrap.appendChild(menu);
+    return wrap;
+  }
+
   function mountSwitchers() {
     if (isAdmin) return;
     var actions = document.querySelector(".header .header-actions");
-    if (actions && !actions.querySelector(".lang-switcher")) actions.appendChild(buildSwitcher("lang-switcher--header"));
+    if (!actions) return;
+    if (!actions.querySelector(".lang-switcher")) actions.appendChild(buildSwitcher("lang-switcher--header"));
+    if (!actions.querySelector(".lang-pick")) actions.appendChild(buildPicker());
   }
 
   // ---------------------------------------------------------------- boot

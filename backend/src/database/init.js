@@ -174,6 +174,43 @@ export async function initDatabase() {
   if (!orderItemCols.some((c) => c.name === "price_eur")) await db.exec("ALTER TABLE order_items ADD COLUMN price_eur REAL DEFAULT NULL");
   if (!orderItemCols.some((c) => c.name === "total_eur")) await db.exec("ALTER TABLE order_items ADD COLUMN total_eur REAL DEFAULT NULL");
   if (!hasOrderCol("delivery_zone_id")) await db.exec("ALTER TABLE orders ADD COLUMN delivery_zone_id INTEGER");
+  // Customer accounts (optional: ordering without an account keeps working). Orders placed while signed in
+  // carry account_id; passwords are scrypt hashes; sessions and reset links are stored only as SHA-256.
+  if (!hasOrderCol("account_id")) await db.exec("ALTER TABLE orders ADD COLUMN account_id INTEGER DEFAULT NULL");
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS accounts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL,
+      full_name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      city TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
+      lang TEXT NOT NULL DEFAULT 'mk',
+      failed_logins INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT DEFAULT NULL,
+      reset_requested_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      last_login_at TEXT DEFAULT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_email ON accounts(email);
+    CREATE INDEX IF NOT EXISTS idx_accounts_created ON accounts(created_at);
+    CREATE TABLE IF NOT EXISTS account_sessions (
+      token_hash TEXT PRIMARY KEY,
+      account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      expires_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_account_sessions_account ON account_sessions(account_id);
+    CREATE TABLE IF NOT EXISTS account_password_resets (
+      token_hash TEXT PRIMARY KEY,
+      account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      expires_at TEXT NOT NULL,
+      used_at TEXT DEFAULT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_orders_account ON orders(account_id, created_at DESC);
+  `);
   await db.run(`
     UPDATE orders
     SET tracking_code = 'TRK' || id || SUBSTR(UPPER(HEX(RANDOMBLOB(2))), 1, 4)

@@ -545,6 +545,7 @@ function applyI18n() {
   ensureOffersNavLinks();
   ensureLanguageSwitcher();
   ensureHeaderTrackShortcut();
+  ensureHeaderAccountButton();
   const mk = getLang() === "mk";
   const switchFlag = document.querySelector("#lang-flag img");
   if (switchFlag) {
@@ -1283,6 +1284,875 @@ function trackShopEventOnce(key, type, data) {
   if (trackedOnce.has(key)) return;
   trackedOnce.add(key);
   sendShopEvent(type, data);
+}
+
+// ================================================================ customer accounts (optional)
+// Sign-in is a secure cookie set by the backend (httpOnly: page scripts cannot read it). The first name is
+// remembered in localStorage only to draw the header icon without asking the server on every page.
+const ACCOUNT_HINT_KEY = "vlera_account_hint";
+const ACCOUNT_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>`;
+const EYE_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const EYE_OFF_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>`;
+
+const ACCOUNT_TEXTS = {
+  mk: {
+    signIn: "Најава", myAccount: "Мојата сметка", register: "Регистрација",
+    loginTitle: "Добредојдовте назад", loginSub: "Најавете се за да ги видите вашите нарачки.",
+    registerTitle: "Креирајте сметка", registerSub: "Бесплатно е и трае помалку од една минута.",
+    name: "Име и презиме", email: "Е-пошта", password: "Лозинка", newPassword: "Нова лозинка", currentPassword: "Сегашна лозинка",
+    passwordHint: "Најмалку 8 знаци.", show: "Прикажи ја лозинката", hide: "Сокриј ја лозинката",
+    forgotLink: "Ја заборавивте лозинката?", loginBtn: "Најави се", registerBtn: "Креирај сметка",
+    loggingIn: "Се најавувате…", creating: "Се креира сметката…", saving: "Се зачувува…", sending: "Се испраќа…",
+    agree: "Со регистрацијата се согласувате со", privacy: "Политиката за приватност",
+    perksTitle: "Зошто сметка?", perks: ["Сите ваши нарачки и нивниот статус на едно место", "Адресата и телефонот се пополнуваат сами при следната нарачка", "Безбедно: лозинката е шифрирана и никој не може да ја прочита"],
+    perksNote: "Можете да нарачате и без сметка.",
+    forgotTitle: "Заборавена лозинка", forgotSub: "Внесете ја е-поштата на сметката. Нашиот тим ќе ви испрати линк за нова лозинка.",
+    forgotBtn: "Испрати барање", back: "Назад кон најава",
+    forgotDone: "Барањето е испратено. Ако оваа е-пошта има сметка, нашиот тим ќе ви испрати линк за нова лозинка на е-поштата или на WhatsApp, обично во текот на денот.",
+    forgotWa: "Пишете ни на WhatsApp",
+    resetTitle: "Нова лозинка", resetFor: "За сметката", resetBtn: "Зачувај ја новата лозинка",
+    resetInvalid: "Овој линк не важи или веќе е искористен. Побарајте нов линк.", resetAsk: "Побарај нов линк",
+    hello: "Здраво", logout: "Одјави се", tabOrders: "Мои нарачки", tabProfile: "Мои податоци", tabSecurity: "Безбедност",
+    noOrders: "Сè уште немате нарачки со оваа сметка.", noOrdersSub: "Нарачките што ќе ги направите додека сте најавени ќе се појават тука.",
+    toShop: "Кон продавницата", order: "Нарачка", date: "Датум", track: "Следи ја нарачката", delivery: "Достава", total: "Вкупно", free: "Бесплатна",
+    statuses: { "Porosia e Pranuar": "Примена", "Ne Transport": "Во транспорт", "E Dorezuar": "Доставена", "E Anuluar": "Откажана" },
+    steps: ["Примена", "Во транспорт", "Доставена"],
+    phone: "Телефон", city: "Град", address: "Адреса", emailFixed: "Е-поштата не може да се промени.",
+    saveBtn: "Зачувај", saved: "Зачувано.", profileNote: "Овие податоци се пополнуваат сами при нарачка.",
+    changePassTitle: "Промени ја лозинката", changePassBtn: "Промени ја лозинката", passChanged: "Лозинката е променета. Другите уреди се одјавени.",
+    deleteTitle: "Избриши ја сметката", deleteText: "Сметката и најавите се бришат засекогаш. Нарачките остануваат во продавницата (законска евиденција), но повеќе не се поврзани со вас.",
+    deleteConfirm: "Разбирам, избриши ја мојата сметка", deleteBtn: "Избриши ја сметката", deleted: "Сметката е избришана.",
+    loggedOut: "Се одјавивте.", loading: "Се вчитува…",
+    checkoutSigned: "Најавени сте како", checkoutSaved: "Нарачката ќе се зачува во „Мојата сметка“.",
+    checkoutGuest: "Имате сметка?", checkoutGuestLink: "Најавете се", checkoutGuestRest: "за да ја зачувате нарачката. Можете да нарачате и без сметка.",
+    errors: {
+      wrong_credentials: "Погрешна е-пошта или лозинка.", locked: "Премногу обиди. Обидете се повторно за 15 минути.",
+      email_taken: "Оваа е-пошта веќе има сметка. Најавете се.", invalid_email: "Внесете валидна е-пошта.",
+      invalid_password: "Лозинката мора да има најмалку 8 знаци.", invalid_new_password: "Новата лозинка мора да има најмалку 8 знаци.",
+      invalid_full_name: "Внесете име и презиме.", invalid_phone: "Внесете валиден телефонски број.",
+      wrong_current_password: "Лозинката не е точна.", reset_invalid: "Овој линк не важи или веќе е искористен.",
+      not_signed_in: "Сесијата истече. Најавете се повторно.", rate_limited: "Премногу обиди. Обидете се повторно малку подоцна.",
+      network: "Нема врска. Проверете го интернетот и обидете се повторно.", server: "Нешто тргна наопаку. Обидете се повторно.",
+      confirm: "Потврдете со штиклирање."
+    }
+  },
+  sq: {
+    signIn: "Hyr", myAccount: "Llogaria ime", register: "Regjistrohu",
+    loginTitle: "Mirë se u kthyet", loginSub: "Hyni për të parë porositë tuaja.",
+    registerTitle: "Krijoni llogari", registerSub: "Është falas dhe zgjat më pak se një minutë.",
+    name: "Emri dhe mbiemri", email: "Email", password: "Fjalëkalimi", newPassword: "Fjalëkalimi i ri", currentPassword: "Fjalëkalimi aktual",
+    passwordHint: "Të paktën 8 shenja.", show: "Shfaq fjalëkalimin", hide: "Fshih fjalëkalimin",
+    forgotLink: "Keni harruar fjalëkalimin?", loginBtn: "Hyr", registerBtn: "Krijo llogarinë",
+    loggingIn: "Duke hyrë…", creating: "Duke krijuar llogarinë…", saving: "Duke ruajtur…", sending: "Duke dërguar…",
+    agree: "Duke u regjistruar pranoni", privacy: "Politikën e privatësisë",
+    perksTitle: "Pse llogari?", perks: ["Të gjitha porositë tuaja dhe statusi i tyre në një vend", "Adresa dhe telefoni plotësohen vetë në porosinë e radhës", "E sigurt: fjalëkalimi është i shifruar dhe askush nuk mund ta lexojë"],
+    perksNote: "Mund të porosisni edhe pa llogari.",
+    forgotTitle: "Fjalëkalim i harruar", forgotSub: "Shkruani emailin e llogarisë. Ekipi ynë do t'ju dërgojë një link për fjalëkalim të ri.",
+    forgotBtn: "Dërgo kërkesën", back: "Kthehu te hyrja",
+    forgotDone: "Kërkesa u dërgua. Nëse ky email ka llogari, ekipi ynë do t'ju dërgojë linkun për fjalëkalim të ri në email ose në WhatsApp, zakonisht brenda ditës.",
+    forgotWa: "Na shkruani në WhatsApp",
+    resetTitle: "Fjalëkalim i ri", resetFor: "Për llogarinë", resetBtn: "Ruaj fjalëkalimin e ri",
+    resetInvalid: "Ky link nuk vlen ose është përdorur tashmë. Kërkoni një link të ri.", resetAsk: "Kërko link të ri",
+    hello: "Përshëndetje", logout: "Dil", tabOrders: "Porositë e mia", tabProfile: "Të dhënat e mia", tabSecurity: "Siguria",
+    noOrders: "Ende nuk keni porosi me këtë llogari.", noOrdersSub: "Porositë që bëni ndërsa jeni të kyçur do të shfaqen këtu.",
+    toShop: "Shko te dyqani", order: "Porosia", date: "Data", track: "Ndiq porosinë", delivery: "Posta", total: "Totali", free: "Falas",
+    statuses: { "Porosia e Pranuar": "E pranuar", "Ne Transport": "Në transport", "E Dorezuar": "E dorëzuar", "E Anuluar": "E anuluar" },
+    steps: ["E pranuar", "Në transport", "E dorëzuar"],
+    phone: "Telefoni", city: "Qyteti", address: "Adresa", emailFixed: "Emaili nuk mund të ndryshohet.",
+    saveBtn: "Ruaj", saved: "U ruajt.", profileNote: "Këto të dhëna plotësohen vetë kur porositni.",
+    changePassTitle: "Ndrysho fjalëkalimin", changePassBtn: "Ndrysho fjalëkalimin", passChanged: "Fjalëkalimi u ndryshua. Pajisjet e tjera u çkyçën.",
+    deleteTitle: "Fshi llogarinë", deleteText: "Llogaria dhe hyrjet fshihen përgjithmonë. Porositë mbeten në dyqan (evidencë ligjore), por nuk lidhen më me ju.",
+    deleteConfirm: "E kuptoj, fshije llogarinë time", deleteBtn: "Fshi llogarinë", deleted: "Llogaria u fshi.",
+    loggedOut: "Dolët nga llogaria.", loading: "Duke u ngarkuar…",
+    checkoutSigned: "Jeni kyçur si", checkoutSaved: "Porosia do të ruhet te “Llogaria ime”.",
+    checkoutGuest: "Keni llogari?", checkoutGuestLink: "Hyni", checkoutGuestRest: "për ta ruajtur porosinë. Mund të porosisni edhe pa llogari.",
+    errors: {
+      wrong_credentials: "Email ose fjalëkalim i gabuar.", locked: "Shumë tentativa. Provoni përsëri pas 15 minutash.",
+      email_taken: "Ky email ka tashmë llogari. Hyni.", invalid_email: "Shkruani një email të vlefshëm.",
+      invalid_password: "Fjalëkalimi duhet të ketë të paktën 8 shenja.", invalid_new_password: "Fjalëkalimi i ri duhet të ketë të paktën 8 shenja.",
+      invalid_full_name: "Shkruani emrin dhe mbiemrin.", invalid_phone: "Shkruani një numër telefoni të vlefshëm.",
+      wrong_current_password: "Fjalëkalimi nuk është i saktë.", reset_invalid: "Ky link nuk vlen ose është përdorur tashmë.",
+      not_signed_in: "Sesioni skadoi. Hyni përsëri.", rate_limited: "Shumë tentativa. Provoni përsëri pak më vonë.",
+      network: "Nuk ka lidhje. Kontrolloni internetin dhe provoni përsëri.", server: "Diçka shkoi keq. Provoni përsëri.",
+      confirm: "Konfirmoni duke e shënuar kutinë."
+    }
+  },
+  en: {
+    signIn: "Sign in", myAccount: "My account", register: "Register",
+    loginTitle: "Welcome back", loginSub: "Sign in to see your orders.",
+    registerTitle: "Create an account", registerSub: "It's free and takes less than a minute.",
+    name: "Full name", email: "Email", password: "Password", newPassword: "New password", currentPassword: "Current password",
+    passwordHint: "At least 8 characters.", show: "Show password", hide: "Hide password",
+    forgotLink: "Forgot your password?", loginBtn: "Sign in", registerBtn: "Create account",
+    loggingIn: "Signing in…", creating: "Creating your account…", saving: "Saving…", sending: "Sending…",
+    agree: "By registering you accept the", privacy: "Privacy Policy",
+    perksTitle: "Why an account?", perks: ["All your orders and their status in one place", "Your address and phone are filled in at your next order", "Secure: your password is encrypted and nobody can read it"],
+    perksNote: "You can also order without an account.",
+    forgotTitle: "Forgot password", forgotSub: "Enter the email of your account. Our team will send you a link to set a new password.",
+    forgotBtn: "Send request", back: "Back to sign in",
+    forgotDone: "Request sent. If this email has an account, our team will send you a link for a new password by email or WhatsApp, usually the same day.",
+    forgotWa: "Message us on WhatsApp",
+    resetTitle: "New password", resetFor: "For the account", resetBtn: "Save new password",
+    resetInvalid: "This link is not valid or has already been used. Ask for a new link.", resetAsk: "Ask for a new link",
+    hello: "Hello", logout: "Sign out", tabOrders: "My orders", tabProfile: "My details", tabSecurity: "Security",
+    noOrders: "No orders with this account yet.", noOrdersSub: "Orders you place while signed in will appear here.",
+    toShop: "Go to the shop", order: "Order", date: "Date", track: "Track order", delivery: "Delivery", total: "Total", free: "Free",
+    statuses: { "Porosia e Pranuar": "Received", "Ne Transport": "In transit", "E Dorezuar": "Delivered", "E Anuluar": "Cancelled" },
+    steps: ["Received", "In transit", "Delivered"],
+    phone: "Phone", city: "City", address: "Address", emailFixed: "The email cannot be changed.",
+    saveBtn: "Save", saved: "Saved.", profileNote: "These details are filled in automatically when you order.",
+    changePassTitle: "Change password", changePassBtn: "Change password", passChanged: "Password changed. Your other devices were signed out.",
+    deleteTitle: "Delete account", deleteText: "Your account and sign-ins are deleted for good. Orders stay with the shop (legal records) but are no longer linked to you.",
+    deleteConfirm: "I understand, delete my account", deleteBtn: "Delete account", deleted: "Your account was deleted.",
+    loggedOut: "You signed out.", loading: "Loading…",
+    checkoutSigned: "Signed in as", checkoutSaved: "This order will be saved in “My account”.",
+    checkoutGuest: "Have an account?", checkoutGuestLink: "Sign in", checkoutGuestRest: "to save this order. You can also order without an account.",
+    errors: {
+      wrong_credentials: "Wrong email or password.", locked: "Too many attempts. Try again in 15 minutes.",
+      email_taken: "This email already has an account. Please sign in.", invalid_email: "Enter a valid email.",
+      invalid_password: "The password needs at least 8 characters.", invalid_new_password: "The new password needs at least 8 characters.",
+      invalid_full_name: "Enter your full name.", invalid_phone: "Enter a valid phone number.",
+      wrong_current_password: "The password is not correct.", reset_invalid: "This link is not valid or has already been used.",
+      not_signed_in: "Your session expired. Please sign in again.", rate_limited: "Too many attempts. Please try again a little later.",
+      network: "No connection. Check your internet and try again.", server: "Something went wrong. Please try again.",
+      confirm: "Please tick the box to confirm."
+    }
+  }
+};
+
+function accountTexts() {
+  return ACCOUNT_TEXTS[uiLang()] || ACCOUNT_TEXTS.mk;
+}
+
+function accountErrorText(error) {
+  const T = accountTexts();
+  return T.errors[error?.code] || T.errors.server;
+}
+
+function readAccountHint() {
+  try {
+    const value = JSON.parse(localStorage.getItem(ACCOUNT_HINT_KEY) || "null");
+    return value && typeof value.name === "string" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAccountHint(account) {
+  try {
+    if (account) localStorage.setItem(ACCOUNT_HINT_KEY, JSON.stringify({ name: String(account.full_name || "").split(/\s+/)[0].slice(0, 40) }));
+    else localStorage.removeItem(ACCOUNT_HINT_KEY);
+  } catch { /* storage blocked */ }
+  updateHeaderAccountButton();
+}
+
+async function accountApi(path, { method = "GET", body } = {}) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE}/account${path}`, {
+      method,
+      credentials: "include",
+      cache: "no-store",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch {
+    throw Object.assign(new Error("network"), { code: "network" });
+  }
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!response.ok || !payload?.success) {
+    const code = payload?.code || (response.status === 429 ? "rate_limited" : response.status === 401 ? "not_signed_in" : "server");
+    throw Object.assign(new Error(payload?.message || `HTTP ${response.status}`), { code, status: response.status });
+  }
+  return payload.data;
+}
+
+function ensureHeaderAccountButton() {
+  if (isAdminPage()) return;
+  const actions = document.querySelector(".header .header-actions");
+  if (!actions) return;
+  let link = actions.querySelector("#header-account");
+  if (!link) {
+    link = document.createElement("a");
+    link.id = "header-account";
+    link.className = "icon-btn account-btn";
+    link.href = "account.html";
+    link.setAttribute("data-no-i18n", "");
+    actions.insertBefore(link, actions.querySelector(".icon-btn, .cart-btn"));
+  }
+  updateHeaderAccountButton();
+}
+
+function updateHeaderAccountButton() {
+  const link = document.querySelector("#header-account");
+  if (!link) return;
+  const T = accountTexts();
+  const hint = readAccountHint();
+  const label = hint ? `${T.myAccount} (${hint.name})` : `${T.signIn} / ${T.register}`;
+  link.classList.toggle("is-signed-in", !!hint);
+  link.setAttribute("aria-label", label);
+  link.title = label;
+  link.innerHTML = `${ACCOUNT_ICON}${hint ? '<span class="account-dot" aria-hidden="true"></span>' : ""}`;
+}
+
+function accountMoney(value) {
+  return `${Math.round(Number(value || 0)).toLocaleString("de-DE")} ${currencyLabel()}`;
+}
+
+const ACCOUNT_MONTHS = {
+  mk: ["јануари", "февруари", "март", "април", "мај", "јуни", "јули", "август", "септември", "октомври", "ноември", "декември"],
+  sq: ["janar", "shkurt", "mars", "prill", "maj", "qershor", "korrik", "gusht", "shtator", "tetor", "nëntor", "dhjetor"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+};
+
+// "3 декември 2026" on the shop's clock (month names written here: browsers differ in Albanian/Macedonian support)
+function accountDate(utc) {
+  const date = new Date(`${String(utc || "").replace(" ", "T")}Z`);
+  if (Number.isNaN(date.getTime())) return "";
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Skopje", day: "numeric", month: "numeric", year: "numeric" })
+      .formatToParts(date)
+      .map((x) => [x.type, x.value])
+  );
+  const months = ACCOUNT_MONTHS[uiLang()] || ACCOUNT_MONTHS.mk;
+  return `${Number(p.day)} ${months[Number(p.month) - 1]} ${p.year}`;
+}
+
+function passwordField(name, label, autocomplete, hint = "") {
+  const T = accountTexts();
+  return `<label class="acc-field">
+      <span class="acc-label">${escapeHtml(label)}</span>
+      <span class="acc-pass">
+        <input type="password" name="${name}" autocomplete="${autocomplete}" required maxlength="128">
+        <button type="button" class="acc-eye" aria-label="${escapeHtml(T.show)}" aria-pressed="false">${EYE_ICON}</button>
+      </span>
+      ${hint ? `<small class="acc-hint">${escapeHtml(hint)}</small>` : ""}
+    </label>`;
+}
+
+function textField(name, label, { type = "text", autocomplete = "", required = true, max = 80, value = "", readonly = false, inputmode = "" } = {}) {
+  return `<label class="acc-field">
+      <span class="acc-label">${escapeHtml(label)}</span>
+      <input type="${type}" name="${name}" ${autocomplete ? `autocomplete="${autocomplete}"` : ""} ${inputmode ? `inputmode="${inputmode}"` : ""} ${required ? "required" : ""} maxlength="${max}" value="${escapeHtml(value)}" ${readonly ? "readonly" : ""}>
+    </label>`;
+}
+
+function bindPasswordEyes(root) {
+  const T = accountTexts();
+  root.querySelectorAll(".acc-eye").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = btn.parentElement.querySelector("input");
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      btn.innerHTML = showing ? EYE_ICON : EYE_OFF_ICON;
+      btn.setAttribute("aria-label", showing ? T.show : T.hide);
+      btn.setAttribute("aria-pressed", showing ? "false" : "true");
+    });
+  });
+}
+
+function setFormMessage(form, text, kind = "error") {
+  const box = form.querySelector(".acc-msg");
+  if (!box) return;
+  box.textContent = text || "";
+  box.className = `acc-msg is-${kind}`;
+  box.hidden = !text;
+}
+
+// Runs one request for a form: busy state on the button, messages in the customer's language.
+async function submitAccountForm(form, busyText, task) {
+  const button = form.querySelector("button[type='submit']");
+  const original = button?.textContent || "";
+  setFormMessage(form, "");
+  if (button) {
+    button.disabled = true;
+    button.textContent = busyText;
+  }
+  try {
+    return await task();
+  } catch (error) {
+    setFormMessage(form, accountErrorText(error));
+    if (error?.code === "not_signed_in") writeAccountHint(null);
+    return null;
+  } finally {
+    if (button && button.isConnected) {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+}
+
+function validEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(value || "").trim());
+}
+
+async function bootAccountPage() {
+  const root = document.querySelector("#account-root");
+  if (!root) return;
+  const params = new URLSearchParams(window.location.search);
+  const resetToken = params.get("reset") || "";
+  if (resetToken) {
+    // keep the one-time token out of the address bar, history and any later referrer
+    history.replaceState(null, "", "account.html");
+    return renderAccountReset(root, resetToken);
+  }
+  try {
+    const { account } = await accountApi("/me");
+    writeAccountHint(account);
+    if (account) return renderAccountDashboard(root, account);
+  } catch (error) {
+    if (error?.code === "network") {
+      root.innerHTML = `<div class="acc-card acc-center"><p class="acc-msg is-error">${escapeHtml(accountErrorText(error))}</p></div>`;
+      return;
+    }
+  }
+  renderAccountAuth(root, window.location.hash === "#register" ? "register" : "login");
+}
+
+function afterAccountSignIn(root, account) {
+  writeAccountHint(account);
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (next === "checkout") {
+    window.location.href = "checkout.html";
+    return;
+  }
+  renderAccountDashboard(root, account);
+}
+
+function renderAccountAuth(root, mode = "login", notice = "") {
+  const T = accountTexts();
+  const lang = uiLang();
+  root.innerHTML = `
+    <div class="acc-shell">
+      <section class="acc-card">
+        <div class="acc-tabs" role="tablist">
+          <button type="button" role="tab" data-tab="login" aria-selected="${mode === "login"}">${escapeHtml(T.signIn)}</button>
+          <button type="button" role="tab" data-tab="register" aria-selected="${mode === "register"}">${escapeHtml(T.register)}</button>
+        </div>
+        ${notice ? `<p class="acc-msg is-success">${escapeHtml(notice)}</p>` : ""}
+        <form class="acc-form" data-form="login" novalidate ${mode === "login" ? "" : "hidden"}>
+          <h1 class="acc-title">${escapeHtml(T.loginTitle)}</h1>
+          <p class="acc-sub">${escapeHtml(T.loginSub)}</p>
+          ${textField("email", T.email, { type: "email", autocomplete: "email", max: 160, inputmode: "email" })}
+          ${passwordField("password", T.password, "current-password")}
+          <div class="acc-row"><button type="button" class="acc-link" data-go="forgot">${escapeHtml(T.forgotLink)}</button></div>
+          <p class="acc-msg" role="alert" hidden></p>
+          <button class="btn btn-primary acc-submit" type="submit">${escapeHtml(T.loginBtn)}</button>
+        </form>
+        <form class="acc-form" data-form="register" novalidate ${mode === "register" ? "" : "hidden"}>
+          <h1 class="acc-title">${escapeHtml(T.registerTitle)}</h1>
+          <p class="acc-sub">${escapeHtml(T.registerSub)}</p>
+          ${textField("full_name", T.name, { autocomplete: "name" })}
+          ${textField("email", T.email, { type: "email", autocomplete: "email", max: 160, inputmode: "email" })}
+          ${passwordField("password", T.password, "new-password", T.passwordHint)}
+          <p class="acc-legal">${escapeHtml(T.agree)} <a href="privacy.html" target="_blank" rel="noopener">${escapeHtml(T.privacy)}</a>.</p>
+          <p class="acc-msg" role="alert" hidden></p>
+          <button class="btn btn-primary acc-submit" type="submit">${escapeHtml(T.registerBtn)}</button>
+        </form>
+        <form class="acc-form" data-form="forgot" novalidate hidden>
+          <h1 class="acc-title">${escapeHtml(T.forgotTitle)}</h1>
+          <p class="acc-sub">${escapeHtml(T.forgotSub)}</p>
+          ${textField("email", T.email, { type: "email", autocomplete: "email", max: 160, inputmode: "email" })}
+          <p class="acc-msg" role="alert" hidden></p>
+          <button class="btn btn-primary acc-submit" type="submit">${escapeHtml(T.forgotBtn)}</button>
+          <div class="acc-row acc-row-center"><button type="button" class="acc-link" data-go="login">${escapeHtml(T.back)}</button></div>
+        </form>
+      </section>
+      <aside class="acc-perks">
+        <h2>${escapeHtml(T.perksTitle)}</h2>
+        <ul>${T.perks.map((p) => `<li>${escapeHtml(p)}</li>`).join("")}</ul>
+        <p>${escapeHtml(T.perksNote)}</p>
+      </aside>
+    </div>`;
+  bindPasswordEyes(root);
+  const tabs = root.querySelector(".acc-tabs");
+  const show = (name) => {
+    root.querySelectorAll(".acc-form").forEach((f) => { f.hidden = f.dataset.form !== name; });
+    tabs.hidden = name === "forgot";
+    tabs.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+    root.querySelector(".acc-card > .acc-msg.is-success")?.remove();
+    const target = root.querySelector(`.acc-form[data-form="${name}"]`);
+    const email = root.querySelector(".acc-form:not([hidden]) [name='email']");
+    const typed = Array.from(root.querySelectorAll("[name='email']")).map((i) => i.value).find(Boolean) || "";
+    if (email && !email.value) email.value = typed;
+    target?.querySelector("input")?.focus({ preventScroll: true });
+    history.replaceState(null, "", name === "register" ? "#register" : window.location.pathname + window.location.search);
+  };
+  tabs.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
+  root.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => show(b.dataset.go)));
+
+  const login = root.querySelector("[data-form='login']");
+  login.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = login.email.value.trim();
+    const password = login.password.value;
+    if (!validEmail(email)) return setFormMessage(login, T.errors.invalid_email);
+    if (!password) return setFormMessage(login, T.errors.wrong_credentials);
+    const data = await submitAccountForm(login, T.loggingIn, () => accountApi("/login", { method: "POST", body: { email, password } }));
+    if (data?.account) afterAccountSignIn(root, data.account);
+  });
+
+  const register = root.querySelector("[data-form='register']");
+  register.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const full_name = register.full_name.value.trim();
+    const email = register.email.value.trim();
+    const password = register.password.value;
+    if (full_name.length < 2) return setFormMessage(register, T.errors.invalid_full_name);
+    if (!validEmail(email)) return setFormMessage(register, T.errors.invalid_email);
+    if (password.length < 8) return setFormMessage(register, T.errors.invalid_password);
+    const data = await submitAccountForm(register, T.creating, () =>
+      accountApi("/register", { method: "POST", body: { full_name, email, password, lang } })
+    );
+    if (data?.account) afterAccountSignIn(root, data.account);
+  });
+
+  const forgot = root.querySelector("[data-form='forgot']");
+  forgot.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = forgot.email.value.trim();
+    if (!validEmail(email)) return setFormMessage(forgot, T.errors.invalid_email);
+    const data = await submitAccountForm(forgot, T.sending, () => accountApi("/forgot", { method: "POST", body: { email } }));
+    if (!data) return;
+    forgot.innerHTML = `
+      <h1 class="acc-title">${escapeHtml(T.forgotTitle)}</h1>
+      <p class="acc-msg is-success">${escapeHtml(T.forgotDone)}</p>
+      <a class="btn acc-wa" href="${escapeHtml(getWhatsAppUrl())}" target="_blank" rel="noopener noreferrer">${escapeHtml(T.forgotWa)}</a>
+      <div class="acc-row acc-row-center"><button type="button" class="acc-link" data-go="login">${escapeHtml(T.back)}</button></div>`;
+    forgot.querySelector("[data-go]").addEventListener("click", () => renderAccountAuth(root, "login"));
+  });
+}
+
+async function renderAccountReset(root, token) {
+  const T = accountTexts();
+  root.innerHTML = `<div class="acc-card acc-narrow"><p class="acc-sub">${escapeHtml(T.loading)}</p></div>`;
+  let email = "";
+  try {
+    ({ email } = await accountApi(`/reset?token=${encodeURIComponent(token)}`));
+  } catch (error) {
+    const network = error?.code === "network" || error?.code === "rate_limited";
+    root.innerHTML = `<div class="acc-card acc-narrow">
+        <h1 class="acc-title">${escapeHtml(T.resetTitle)}</h1>
+        <p class="acc-msg is-error">${escapeHtml(network ? accountErrorText(error) : T.resetInvalid)}</p>
+        <button type="button" class="btn btn-primary acc-submit" data-ask>${escapeHtml(T.resetAsk)}</button>
+      </div>`;
+    root.querySelector("[data-ask]").addEventListener("click", () => {
+      renderAccountAuth(root, "login");
+      root.querySelector("[data-go='forgot']")?.click();
+    });
+    return;
+  }
+  root.innerHTML = `<div class="acc-card acc-narrow">
+      <form class="acc-form" novalidate>
+        <h1 class="acc-title">${escapeHtml(T.resetTitle)}</h1>
+        <p class="acc-sub">${escapeHtml(T.resetFor)}: <b>${escapeHtml(email)}</b></p>
+        <input type="email" name="username" autocomplete="username" value="${escapeHtml(email)}" hidden>
+        ${passwordField("password", T.newPassword, "new-password", T.passwordHint)}
+        <p class="acc-msg" role="alert" hidden></p>
+        <button class="btn btn-primary acc-submit" type="submit">${escapeHtml(T.resetBtn)}</button>
+      </form>
+    </div>`;
+  bindPasswordEyes(root);
+  const form = root.querySelector("form");
+  form.password.focus({ preventScroll: true });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const password = form.password.value;
+    if (password.length < 8) return setFormMessage(form, T.errors.invalid_password);
+    const data = await submitAccountForm(form, T.saving, () => accountApi("/reset", { method: "POST", body: { token, password } }));
+    if (data?.account) afterAccountSignIn(root, data.account);
+  });
+}
+
+function accountOrderCard(order) {
+  const T = accountTexts();
+  const lang = uiLang();
+  const status = String(order.status || "");
+  const cancelled = status === "E Anuluar";
+  const stepIndex = { "Porosia e Pranuar": 0, "Ne Transport": 1, "E Dorezuar": 2 }[status] ?? 0;
+  const stateClass = cancelled ? "is-cancelled" : stepIndex === 2 ? "is-done" : stepIndex === 1 ? "is-transit" : "is-new";
+  const items = (order.items || [])
+    .map((item) => {
+      const title = (lang === "mk" && item.product_title_mk) || (lang === "en" && item.product_title_en) || item.product_title || "";
+      const image = productCardImage(item.product_image);
+      const href = `product.html?id=${encodeURIComponent(item.product_id)}`;
+      return `<li class="acc-item">
+          <a class="acc-item-img" href="${href}"><img src="${escapeHtml(image.src)}" ${image.fallback ? `data-fallback="${escapeHtml(image.fallback)}"` : ""} alt="" width="64" height="64" loading="lazy" decoding="async"></a>
+          <div class="acc-item-main">
+            <a href="${href}">${escapeHtml(title)}</a>
+            <small>${escapeHtml(String(item.quantity))} × ${escapeHtml(accountMoney(item.price))}</small>
+          </div>
+          <b>${escapeHtml(accountMoney(item.total))}</b>
+        </li>`;
+    })
+    .join("");
+  const steps = cancelled
+    ? ""
+    : `<ol class="acc-steps" aria-label="${escapeHtml(T.statuses[status] || status)}">${T.steps
+        .map((label, i) => `<li class="${i <= stepIndex ? "is-reached" : ""}${i === stepIndex ? " is-current" : ""}"><span></span>${escapeHtml(label)}</li>`)
+        .join("")}</ol>`;
+  const fee = Number(order.delivery_fee || 0);
+  return `<article class="acc-order">
+      <header class="acc-order-head">
+        <div><strong>${escapeHtml(T.order)} ${escapeHtml(order.order_number || "")}</strong><span>${escapeHtml(accountDate(order.created_at))}</span></div>
+        <span class="acc-status ${stateClass}">${escapeHtml(T.statuses[status] || status)}</span>
+      </header>
+      ${steps}
+      <ul class="acc-items">${items}</ul>
+      <footer class="acc-order-foot">
+        <div class="acc-sum"><span>${escapeHtml(T.delivery)}: ${escapeHtml(fee > 0 ? accountMoney(fee) : T.free)}</span><strong>${escapeHtml(T.total)}: ${escapeHtml(accountMoney(order.total))}</strong></div>
+        <a class="btn" href="track-order.html?tracking_code=${encodeURIComponent(order.tracking_code || "")}">${escapeHtml(T.track)}</a>
+      </footer>
+    </article>`;
+}
+
+function renderAccountDashboard(root, account, pane = "orders") {
+  const T = accountTexts();
+  const first = String(account.full_name || "").split(/\s+/)[0];
+  root.innerHTML = `
+    <div class="acc-dash">
+      <header class="acc-dash-head">
+        <span class="acc-avatar" aria-hidden="true">${escapeHtml(first.charAt(0).toUpperCase() || "V")}</span>
+        <div class="acc-dash-who"><h1>${escapeHtml(T.hello)}, ${escapeHtml(first)}</h1><p>${escapeHtml(account.email)}</p></div>
+        <button type="button" class="btn acc-logout">${escapeHtml(T.logout)}</button>
+      </header>
+      <div class="acc-tabs acc-dash-tabs" role="tablist">
+        <button type="button" role="tab" data-pane="orders">${escapeHtml(T.tabOrders)}</button>
+        <button type="button" role="tab" data-pane="profile">${escapeHtml(T.tabProfile)}</button>
+        <button type="button" role="tab" data-pane="security">${escapeHtml(T.tabSecurity)}</button>
+      </div>
+      <section class="acc-pane" data-pane-body="orders"><div class="acc-orders"><div class="acc-card acc-skeleton"></div><div class="acc-card acc-skeleton"></div></div></section>
+      <section class="acc-pane" data-pane-body="profile" hidden>
+        <form class="acc-card acc-form" data-form="profile" novalidate>
+          <h2 class="acc-h2">${escapeHtml(T.tabProfile)}</h2>
+          <p class="acc-sub">${escapeHtml(T.profileNote)}</p>
+          <div class="acc-grid">
+            ${textField("full_name", T.name, { autocomplete: "name", value: account.full_name })}
+            <label class="acc-field"><span class="acc-label">${escapeHtml(T.email)}</span><input type="email" value="${escapeHtml(account.email)}" readonly aria-describedby="acc-email-fixed"><small class="acc-hint" id="acc-email-fixed">${escapeHtml(T.emailFixed)}</small></label>
+            ${textField("phone", T.phone, { type: "tel", autocomplete: "tel", required: false, max: 20, value: account.phone, inputmode: "tel" })}
+            ${textField("city", T.city, { autocomplete: "address-level2", required: false, value: account.city })}
+            <div class="acc-span">${textField("address", T.address, { autocomplete: "street-address", required: false, max: 160, value: account.address })}</div>
+          </div>
+          <p class="acc-msg" role="status" hidden></p>
+          <button class="btn btn-primary acc-submit" type="submit">${escapeHtml(T.saveBtn)}</button>
+        </form>
+      </section>
+      <section class="acc-pane" data-pane-body="security" hidden>
+        <form class="acc-card acc-form" data-form="password" novalidate>
+          <h2 class="acc-h2">${escapeHtml(T.changePassTitle)}</h2>
+          <input type="email" name="username" autocomplete="username" value="${escapeHtml(account.email)}" hidden>
+          ${passwordField("current_password", T.currentPassword, "current-password")}
+          ${passwordField("new_password", T.newPassword, "new-password", T.passwordHint)}
+          <p class="acc-msg" role="status" hidden></p>
+          <button class="btn btn-primary acc-submit" type="submit">${escapeHtml(T.changePassBtn)}</button>
+        </form>
+        <form class="acc-card acc-form acc-danger" data-form="delete" novalidate>
+          <h2 class="acc-h2">${escapeHtml(T.deleteTitle)}</h2>
+          <p class="acc-sub">${escapeHtml(T.deleteText)}</p>
+          ${passwordField("password", T.password, "current-password")}
+          <label class="acc-check"><input type="checkbox" name="confirm"> <span>${escapeHtml(T.deleteConfirm)}</span></label>
+          <p class="acc-msg" role="alert" hidden></p>
+          <button class="btn acc-submit acc-danger-btn" type="submit">${escapeHtml(T.deleteBtn)}</button>
+        </form>
+      </section>
+    </div>`;
+  bindPasswordEyes(root);
+
+  const showPane = (name) => {
+    root.querySelectorAll("[data-pane]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.pane === name)));
+    root.querySelectorAll("[data-pane-body]").forEach((p) => { p.hidden = p.dataset.paneBody !== name; });
+  };
+  root.querySelectorAll("[data-pane]").forEach((b) => b.addEventListener("click", () => showPane(b.dataset.pane)));
+  showPane(pane);
+
+  root.querySelector(".acc-logout").addEventListener("click", async () => {
+    try {
+      await accountApi("/logout", { method: "POST" });
+    } catch { /* the cookie is cleared by the server; locally we forget the hint either way */ }
+    writeAccountHint(null);
+    renderAccountAuth(root, "login", T.loggedOut);
+  });
+
+  const ordersBox = root.querySelector(".acc-orders");
+  accountApi("/orders")
+    .then(({ orders }) => {
+      if (!orders.length) {
+        ordersBox.innerHTML = `<div class="acc-card acc-empty"><h2 class="acc-h2">${escapeHtml(T.noOrders)}</h2><p class="acc-sub">${escapeHtml(T.noOrdersSub)}</p><a class="btn btn-primary" href="shop.html">${escapeHtml(T.toShop)}</a></div>`;
+        return;
+      }
+      ordersBox.innerHTML = orders.map(accountOrderCard).join("");
+      ordersBox.querySelectorAll("img").forEach((img) => img.addEventListener("error", () => productImageFallback(img)));
+    })
+    .catch((error) => {
+      if (error?.code === "not_signed_in") {
+        writeAccountHint(null);
+        renderAccountAuth(root, "login", accountErrorText(error));
+        return;
+      }
+      ordersBox.innerHTML = `<div class="acc-card"><p class="acc-msg is-error">${escapeHtml(accountErrorText(error))}</p></div>`;
+    });
+
+  const profile = root.querySelector("[data-form='profile']");
+  profile.phone.addEventListener("input", () => { profile.phone.value = normalizePhoneInput(profile.phone.value); });
+  profile.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = {
+      full_name: profile.full_name.value.trim(),
+      phone: normalizePhoneInput(profile.phone.value || ""),
+      city: profile.city.value.trim(),
+      address: profile.address.value.trim()
+    };
+    if (body.full_name.length < 2) return setFormMessage(profile, T.errors.invalid_full_name);
+    if (body.phone && !isValidPhoneDigits(body.phone)) return setFormMessage(profile, T.errors.invalid_phone);
+    const data = await submitAccountForm(profile, T.saving, () => accountApi("/profile", { method: "PATCH", body }));
+    if (!data?.account) return;
+    writeAccountHint(data.account);
+    Object.assign(account, data.account);
+    const name = String(data.account.full_name || "").split(/\s+/)[0];
+    root.querySelector(".acc-dash-who h1").textContent = `${T.hello}, ${name}`;
+    root.querySelector(".acc-avatar").textContent = name.charAt(0).toUpperCase() || "V";
+    setFormMessage(profile, T.saved, "success");
+  });
+
+  const passForm = root.querySelector("[data-form='password']");
+  passForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const current_password = passForm.current_password.value;
+    const new_password = passForm.new_password.value;
+    if (!current_password) return setFormMessage(passForm, T.errors.wrong_current_password);
+    if (new_password.length < 8) return setFormMessage(passForm, T.errors.invalid_new_password);
+    const data = await submitAccountForm(passForm, T.saving, () =>
+      accountApi("/password", { method: "POST", body: { current_password, new_password } })
+    );
+    if (!data) return;
+    passForm.reset();
+    setFormMessage(passForm, T.passChanged, "success");
+  });
+
+  const del = root.querySelector("[data-form='delete']");
+  del.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!del.password.value) return setFormMessage(del, T.errors.wrong_current_password);
+    if (!del.confirm.checked) return setFormMessage(del, T.errors.confirm);
+    const data = await submitAccountForm(del, T.saving, () => accountApi("/delete", { method: "POST", body: { password: del.password.value } }));
+    if (!data) return;
+    writeAccountHint(null);
+    renderAccountAuth(root, "login", T.deleted);
+  });
+}
+
+// Checkout: a signed-in customer gets name, phone, city and address filled in; a guest sees a short sign-in hint.
+async function bootCheckoutAccount(form) {
+  const T = accountTexts();
+  const note = document.createElement("p");
+  note.className = "checkout-account-note";
+  note.setAttribute("data-no-i18n", "");
+  const guestNote = () => {
+    note.innerHTML = `${escapeHtml(T.checkoutGuest)} <a href="account.html?next=checkout">${escapeHtml(T.checkoutGuestLink)}</a> ${escapeHtml(T.checkoutGuestRest)}`;
+  };
+  guestNote();
+  form.querySelector("h3")?.insertAdjacentElement("afterend", note);
+  if (!readAccountHint()) return;
+  try {
+    const { account } = await accountApi("/me");
+    writeAccountHint(account);
+    if (!account) return;
+    note.classList.add("is-signed-in");
+    note.innerHTML = `${ACCOUNT_ICON}<span>${escapeHtml(T.checkoutSigned)} <b>${escapeHtml(account.full_name)}</b>. ${escapeHtml(T.checkoutSaved)}</span>`;
+    const fill = (name, value) => {
+      const input = form.querySelector(`[name='${name}']`);
+      if (input && !input.value.trim() && value) input.value = value;
+    };
+    fill("fullName", account.full_name);
+    fill("phone", account.phone);
+    fill("city", account.city);
+    fill("address", account.address);
+  } catch {
+    /* offline or server busy: the guest form works as before */
+  }
+}
+
+// ================================================================ admin: registered customers
+const adminAccountsState = { page: 1, q: "", timer: 0 };
+
+function adminDateTime(utc) {
+  if (!utc) return "—";
+  const date = new Date(`${String(utc).replace(" ", "T")}Z`);
+  if (Number.isNaN(date.getTime())) return "—";
+  // 03.12.2026 22:45 on the shop's clock
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Skopje",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    })
+      .formatToParts(date)
+      .map((x) => [x.type, x.value])
+  );
+  return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+}
+
+async function loadAdminAccounts() {
+  const root = document.querySelector("#admin-accounts");
+  if (!root) return;
+  const params = new URLSearchParams({ page: String(adminAccountsState.page), limit: "25" });
+  if (adminAccountsState.q) params.set("q", adminAccountsState.q);
+  let data;
+  try {
+    data = await api(`/admin/accounts?${params}`);
+  } catch (error) {
+    root.querySelector("#admin-accounts-body").innerHTML = `<tr><td colspan="9">${escapeHtml(error?.message || "Gabim")}</td></tr>`;
+    return;
+  }
+  const t = data.totals || {};
+  const kpis = [
+    ["Gjithsej të regjistruar", t.total],
+    ["Këtë muaj", t.this_month],
+    ["7 ditët e fundit", t.last_7_days],
+    ["Kanë porositur", t.with_orders],
+    ["Aktivë (30 ditë)", t.active_30_days]
+  ];
+  root.querySelector("#admin-accounts-kpis").innerHTML = kpis
+    .map(([label, value]) => `<article class="card"><div>${escapeHtml(label)}</div><h3>${escapeHtml(String(Number(value || 0)))}</h3></article>`)
+    .join("");
+
+  const requests = data.reset_requests || [];
+  const reqBox = root.querySelector("#admin-accounts-requests");
+  reqBox.hidden = !requests.length;
+  reqBox.innerHTML = requests.length
+    ? `<h3 style="margin-top:0">Kërkesa për fjalëkalim të ri (${requests.length})</h3>
+       <p class="acc-admin-note">Klienti ka shtypur “Kam harruar fjalëkalimin”. Krijo linkun dhe dërgoja <b>vetëm në emailin ose telefonin e kësaj llogarie</b>.</p>
+       <div class="admin-table-scroll"><table class="table"><thead><tr><th>Emri</th><th>Email</th><th>Telefoni</th><th>Kërkuar më</th><th></th></tr></thead><tbody>
+       ${requests
+         .map(
+           (r) => `<tr><td>${escapeHtml(r.full_name)}</td><td>${escapeHtml(r.email)}</td><td>${escapeHtml(r.phone || "—")}</td><td>${escapeHtml(adminDateTime(r.reset_requested_at))}</td>
+             <td><button type="button" class="btn btn-primary" data-reset-link="${r.id}">Krijo linkun</button></td></tr>`
+         )
+         .join("")}
+       </tbody></table></div>`
+    : "";
+
+  const items = data.items || [];
+  root.querySelector("#admin-accounts-body").innerHTML = items.length
+    ? items
+        .map(
+          (a) => `<tr>
+            <td><b>${escapeHtml(a.full_name)}</b>${a.reset_requested_at ? '<br><span class="badge acc-admin-flag">Kërkon fjalëkalim</span>' : ""}</td>
+            <td>${escapeHtml(a.email)}</td>
+            <td>${escapeHtml(a.phone || "—")}</td>
+            <td>${escapeHtml(a.city || "—")}</td>
+            <td>${escapeHtml(adminDateTime(a.created_at))}</td>
+            <td>${escapeHtml(adminDateTime(a.last_login_at))}</td>
+            <td>${escapeHtml(String(a.orders_count || 0))}</td>
+            <td>${escapeHtml(money(a.spent))}</td>
+            <td class="acc-admin-actions">
+              <button type="button" class="btn" data-reset-link="${a.id}">Link fjalëkalimi</button>
+              <button type="button" class="btn btn-danger" data-delete-account="${a.id}" data-email="${escapeHtml(a.email)}">Fshi</button>
+            </td>
+          </tr>`
+        )
+        .join("")
+    : `<tr><td colspan="9">${adminAccountsState.q ? "Asnjë llogari nuk u gjet." : "Ende nuk është regjistruar asnjë klient."}</td></tr>`;
+
+  root.querySelector("#admin-accounts-page").textContent = `Faqe ${data.page} / ${data.pages} · ${data.filtered} llogari`;
+  root.querySelector("#admin-accounts-prev").disabled = data.page <= 1;
+  root.querySelector("#admin-accounts-next").disabled = data.page >= data.pages;
+}
+
+async function createAdminResetLink(id) {
+  let data;
+  try {
+    data = await api(`/admin/accounts/${encodeURIComponent(id)}/reset-link`, { method: "POST" });
+  } catch (error) {
+    alert(error?.message || "Linku nuk u krijua.");
+    return;
+  }
+  const text = `Përshëndetje ${data.full_name}, ky është linku për fjalëkalimin e ri në VLERA Home (vlen ${data.hours} orë, vetëm një herë): ${data.url}`;
+  const phoneDigits = String(data.phone || "").replace(/\D/g, "");
+  const waNumber = phoneDigits.startsWith("0") ? `389${phoneDigits.slice(1)}` : phoneDigits;
+  let overlay = document.querySelector("#acc-reset-overlay");
+  if (!overlay) {
+    overlay = document.createElement("div");
+    overlay.id = "acc-reset-overlay";
+    overlay.className = "acc-reset-overlay";
+    document.body.appendChild(overlay);
+  }
+  overlay.innerHTML = `
+    <div class="acc-reset-modal" role="dialog" aria-modal="true" aria-labelledby="acc-reset-title">
+      <h3 id="acc-reset-title">Linku për fjalëkalim të ri</h3>
+      <p>Për <b>${escapeHtml(data.full_name)}</b> · ${escapeHtml(data.email)}${data.phone ? ` · ${escapeHtml(data.phone)}` : ""}</p>
+      <div class="acc-reset-url"><input type="text" readonly value="${escapeHtml(data.url)}"><button type="button" class="btn" data-copy>Kopjo</button></div>
+      <p class="acc-admin-note">Vlen ${escapeHtml(String(data.hours))} orë dhe punon vetëm një herë. Linqet e vjetra për këtë llogari nuk vlejnë më. Dërgojeni <b>vetëm</b> në emailin ose telefonin e kësaj llogarie.</p>
+      <div class="acc-reset-actions">
+        <a class="btn btn-primary" href="mailto:${encodeURIComponent(data.email)}?subject=${encodeURIComponent("VLERA Home - fjalëkalimi i ri")}&body=${encodeURIComponent(text)}">Dërgo me email</a>
+        ${waNumber.length >= 8 ? `<a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/${waNumber}?text=${encodeURIComponent(text)}">Dërgo në WhatsApp</a>` : ""}
+        <button type="button" class="btn" data-close>Mbyll</button>
+      </div>
+    </div>`;
+  overlay.hidden = false;
+  const close = () => {
+    overlay.hidden = true;
+    overlay.innerHTML = "";
+    loadAdminAccounts();
+  };
+  overlay.querySelector("[data-close]").addEventListener("click", close);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); }, { once: true });
+  overlay.querySelector("[data-copy]").addEventListener("click", async (e) => {
+    const input = overlay.querySelector(".acc-reset-url input");
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch {
+      input.select();
+      document.execCommand("copy");
+    }
+    e.currentTarget.textContent = "U kopjua ✓";
+  });
+}
+
+function bootAdminAccounts() {
+  const root = document.querySelector("#admin-accounts");
+  if (!root) return;
+  root.addEventListener("click", async (e) => {
+    const resetBtn = e.target.closest("[data-reset-link]");
+    if (resetBtn) return createAdminResetLink(resetBtn.dataset.resetLink);
+    const delBtn = e.target.closest("[data-delete-account]");
+    if (delBtn) {
+      if (!confirm(`Ta fshij llogarinë ${delBtn.dataset.email}? Porositë e klientit mbeten, vetëm llogaria fshihet.`)) return;
+      try {
+        await api(`/admin/accounts/${encodeURIComponent(delBtn.dataset.deleteAccount)}`, { method: "DELETE" });
+      } catch (error) {
+        alert(error?.message || "Llogaria nuk u fshi.");
+      }
+      loadAdminAccounts();
+    }
+  });
+  root.querySelector("#admin-accounts-search")?.addEventListener("input", (e) => {
+    clearTimeout(adminAccountsState.timer);
+    adminAccountsState.timer = setTimeout(() => {
+      adminAccountsState.q = e.target.value.trim();
+      adminAccountsState.page = 1;
+      loadAdminAccounts();
+    }, 300);
+  });
+  root.querySelector("#admin-accounts-prev")?.addEventListener("click", () => {
+    adminAccountsState.page = Math.max(1, adminAccountsState.page - 1);
+    loadAdminAccounts();
+  });
+  root.querySelector("#admin-accounts-next")?.addEventListener("click", () => {
+    adminAccountsState.page += 1;
+    loadAdminAccounts();
+  });
+  document.querySelector("#admin-accounts-refresh")?.addEventListener("click", loadAdminAccounts);
+  document.querySelector('[data-admin-nav="accounts"]')?.addEventListener("click", loadAdminAccounts);
 }
 
 function bootPrivacyPage() {
@@ -3318,7 +4188,7 @@ async function loadCoreData() {
       tasks.push(loadWishlistProducts());
     }
     if (adminMode) {
-      tasks.push(loadAdminProducts(), loadAdminOrders(), loadAdminCustomers(), loadAdminAnalytics(), loadAdminWhatsAppMessages());
+      tasks.push(loadAdminProducts(), loadAdminOrders(), loadAdminCustomers(), loadAdminAnalytics(), loadAdminWhatsAppMessages(), loadAdminAccounts());
     }
     await Promise.all(tasks);
 
@@ -3559,6 +4429,7 @@ function initMobileHamburgerMenu() {
         <button type="button" class="mobile-nav-close" aria-label="Mbyll menune">&times;</button>
       </div>
       ${links}
+      <a class="mobile-nav-link mobile-nav-account" href="account.html">${ACCOUNT_ICON}<span>${readAccountHint() ? "Llogaria ime" : "Hyr / Regjistrohu"}</span></a>
       <div class="mobile-nav-section-label">${mk ? "Informacii" : "Informacione"}</div>
       <a class="mobile-nav-link mobile-nav-link-feature" href="index.html#shipping-rates">
         <span class="mobile-nav-feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="18" r="1.5"/><circle cx="17.5" cy="18" r="1.5"/></svg></span>
@@ -4023,6 +4894,7 @@ async function bootCheckout() {
     mobileSubmit.addEventListener("click", () => form.requestSubmit());
   }
   form.querySelector("[name='deliveryZone']")?.addEventListener("change", renderCartBlocks);
+  bootCheckoutAccount(form);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const cart = getCart();
@@ -4248,6 +5120,7 @@ async function bootAdmin() {
     };
   }
   bootAdminNavigation();
+  bootAdminAccounts();
   document.querySelector("#analytics-period")?.addEventListener("change", loadAdminAnalytics);
   document.querySelector("#analytics-refresh")?.addEventListener("click", loadAdminAnalytics);
   const ordersSearch = document.querySelector("#admin-orders-search");
@@ -5347,6 +6220,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   bootPromoPopup();
   bootPrivacyPage();
   bootClickToLoadMap();
+  bootAccountPage();
 });
 
 window.deleteProduct = deleteProduct;

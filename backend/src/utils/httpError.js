@@ -1,8 +1,10 @@
 export class HttpError extends Error {
-  constructor(statusCode, message) {
+  constructor(statusCode, message, code = "") {
     super(message);
     this.name = "HttpError";
     this.statusCode = Number(statusCode) || 500;
+    // short machine-readable reason, so the shop can show the message in the customer's language
+    if (code) this.code = code;
   }
 }
 

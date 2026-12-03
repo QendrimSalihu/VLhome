@@ -13,6 +13,7 @@ export function errorHandler(error, _req, res, _next) {
   console.error(error);
   return res.status(status).json({
     success: false,
-    message: error.message || "Internal server error"
+    message: error.message || "Internal server error",
+    ...(error?.name === "HttpError" && error.code ? { code: error.code } : {})
   });
 }

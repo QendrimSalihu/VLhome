@@ -5,8 +5,8 @@
   <meta name="robots" content="noindex, follow">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Admin | VLERA</title>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261204-privacy">
-  <link rel="stylesheet" href="./assets/css/admin.css?v=20261204-privacy">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261204-accounts">
+  <link rel="stylesheet" href="./assets/css/admin.css?v=20261204-accounts">
 </head>
 <body class="admin-body">
   <section id="admin-auth-screen" class="admin-auth-screen">
@@ -47,6 +47,7 @@
       <a href="#discounts" data-admin-nav="discounts">Zbritjet</a>
       <a href="#orders" data-admin-nav="orders">Porosite</a>
       <a href="#customers" data-admin-nav="customers">Klientet</a>
+      <a href="#accounts" data-admin-nav="accounts">Llogaritë e klientëve</a>
       <a href="#analytics" data-admin-nav="analytics">Statistikat</a>
       <a href="#whatsapp-messages" data-admin-nav="whatsapp-messages">WhatsApp Messages</a>
       <a href="#settings" data-admin-nav="settings">Business Settings</a>
@@ -370,6 +371,31 @@
         </section>
       </section>
 
+      <section class="admin-page" data-admin-page="accounts" id="accounts">
+        <header class="admin-page-heading">
+          <div><span class="admin-eyebrow">MARRËDHËNIET</span><h1>Llogaritë e klientëve</h1><p>Klientët që janë regjistruar në dyqan dhe porositë që kanë bërë me llogari. Fjalëkalimet janë të shifruara: nuk i sheh askush.</p></div>
+          <button class="btn" type="button" id="admin-accounts-refresh">Përditëso</button>
+        </header>
+        <div id="admin-accounts">
+          <section class="kpi acc-admin-kpis" id="admin-accounts-kpis"></section>
+          <section class="panel acc-admin-requests" id="admin-accounts-requests" hidden></section>
+          <section class="panel">
+            <div class="filters" style="margin-bottom:10px">
+              <input id="admin-accounts-search" type="search" placeholder="Kërko me emër, email ose telefon">
+            </div>
+            <div class="admin-table-scroll"><table class="table">
+              <thead><tr><th>Emri</th><th>Email</th><th>Telefoni</th><th>Qyteti</th><th>Regjistruar</th><th>Hyrja e fundit</th><th>Porosi</th><th>Blerë</th><th>Veprime</th></tr></thead>
+              <tbody id="admin-accounts-body"><tr><td colspan="9">Duke ngarkuar...</td></tr></tbody>
+            </table></div>
+            <div class="admin-list-controls">
+              <button id="admin-accounts-prev" class="btn" type="button">‹ Para</button>
+              <span id="admin-accounts-page" class="badge">Faqe 1 / 1</span>
+              <button id="admin-accounts-next" class="btn" type="button">Pas ›</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
       <section class="admin-page" data-admin-page="analytics" id="analytics">
         <header class="admin-page-heading">
           <div><span class="admin-eyebrow">ANALITIKA</span><h1>Statistikat</h1><p>Çfarë kërkojnë klientët, nga vijnë, çfarë blejnë dhe kur.</p></div>
@@ -469,6 +495,6 @@
       </section>
     </main>
   </div>
-  <script src="./assets/js/main.js?v=20261204-privacy"></script>
+  <script src="./assets/js/main.js?v=20261204-accounts"></script>
 </body>
 </html>

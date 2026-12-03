@@ -27,6 +27,7 @@ import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { adminDiscountRoutes, promotionRoutes } from "./routes/discountRoutes.js";
 import seoRoutes from "./seo/seoRoutes.js";
+import accountRoutes, { adminAccountRoutes } from "./routes/accountRoutes.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -132,6 +133,8 @@ app.use("/api/settings", settingRoutes);
 app.use("/api/admin/catalog", catalogImportRoutes);
 app.use("/api/admin/discounts", adminDiscountRoutes);
 app.use("/api/promotions", promotionRoutes);
+app.use("/api/account", accountRoutes);
+app.use("/api/admin/accounts", adminAccountRoutes);
 app.use("/api/admin", adminRoutes);
 
 app.use(notFound);

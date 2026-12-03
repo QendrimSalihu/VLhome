@@ -119,9 +119,9 @@ export const orderRepository = {
 
       const trackingCode = await generateUniqueTrackingCode(db);
       const orderResult = await db.run(
-        `INSERT INTO orders (order_number, tracking_code, customer_id, status, payment_method, delivery_zone_id, delivery_zone, delivery_fee, total)
-         VALUES (?, ?, ?, 'Porosia e Pranuar', 'Cash on Delivery / Payment on Post', ?, ?, ?, ?)`,
-        ["PENDING", trackingCode, customerResult.lastID, zone.id, zone.name, deliveryFee, grandTotal]
+        `INSERT INTO orders (order_number, tracking_code, customer_id, status, payment_method, delivery_zone_id, delivery_zone, delivery_fee, total, account_id)
+         VALUES (?, ?, ?, 'Porosia e Pranuar', 'Cash on Delivery / Payment on Post', ?, ?, ?, ?, ?)`,
+        ["PENDING", trackingCode, customerResult.lastID, zone.id, zone.name, deliveryFee, grandTotal, payload.account_id || null]
       );
 
       const orderId = orderResult.lastID;
@@ -148,6 +148,16 @@ export const orderRepository = {
            VALUES (?, ?, ?, ?, ?)`,
           [orderId, item.product_id, item.quantity, item.price, item.total]
         );
+      }
+
+      if (payload.account_id) {
+        // signed-in customer: keep the delivery details for the next checkout
+        await db.run("UPDATE accounts SET phone = ?, city = ?, address = ? WHERE id = ?", [
+          payload.customer.phone,
+          payload.customer.city,
+          payload.customer.address,
+          payload.account_id
+        ]);
       }
 
       await db.exec("COMMIT");
