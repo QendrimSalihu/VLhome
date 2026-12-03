@@ -92,6 +92,21 @@ async function start() {
   await expireDiscounts();
   setInterval(expireDiscounts, 10 * 60 * 1000).unref();
 
+  // Privacy policy: anonymous statistics are kept for 25 months, then deleted (checked daily)
+  const pruneAnalytics = async () => {
+    try {
+      const db = await getDbForSessions();
+      const a1 = await db.run("DELETE FROM shop_events WHERE created_at < datetime('now', '-25 months')");
+      const a2 = await db.run("DELETE FROM site_analytics_events WHERE created_at < datetime('now', '-25 months')");
+      const n = Number(a1?.changes || 0) + Number(a2?.changes || 0);
+      if (n) console.log(`Analytics retention: removed ${n} events older than 25 months.`);
+    } catch (error) {
+      console.warn(`Analytics retention skipped: ${error.message}`);
+    }
+  };
+  await pruneAnalytics();
+  setInterval(pruneAnalytics, 24 * 60 * 60 * 1000).unref();
+
   app.listen(env.port, () => {
     const resolvedDbPath = getResolvedDbPath();
     const configuredDbPath = resolveAppPath(env.dbPath);

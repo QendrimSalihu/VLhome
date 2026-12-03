@@ -1285,6 +1285,31 @@ function trackShopEventOnce(key, type, data) {
   sendShopEvent(type, data);
 }
 
+function bootPrivacyPage() {
+  const docs = document.querySelectorAll("[data-privacy-lang]");
+  if (!docs.length) return;
+  const lang = ["mk", "sq", "en"].includes(uiLang()) ? uiLang() : "mk";
+  docs.forEach((el) => { el.hidden = el.dataset.privacyLang !== lang; });
+  const title = { mk: "Политика за приватност", sq: "Politika e privatësisë", en: "Privacy Policy" }[lang];
+  document.title = `${title} | VLERA`;
+}
+
+// Google Maps sets Google's own cookies: the map loads only after the visitor asks for it
+function bootClickToLoadMap() {
+  document.querySelectorAll("[data-map-src]").forEach((box) => {
+    const btn = box.querySelector("[data-map-load]");
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      const frame = document.createElement("iframe");
+      frame.title = box.dataset.mapTitle || "Map";
+      frame.src = box.dataset.mapSrc;
+      frame.loading = "lazy";
+      frame.referrerPolicy = "no-referrer-when-downgrade";
+      box.replaceChildren(frame);
+    }, { once: true });
+  });
+}
+
 function bootSiteAnalytics() {
   if (isAdminPage()) return;
   const page = currentPageFile();
@@ -5320,6 +5345,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   bootAutoProductPagination();
   bootWelcomeBanner();
   bootPromoPopup();
+  bootPrivacyPage();
+  bootClickToLoadMap();
 });
 
 window.deleteProduct = deleteProduct;

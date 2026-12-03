@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="sq">
   <head>
-  <script src="./assets/js/i18n.js?v=20261204-analytics"></script>
+  <script src="./assets/js/i18n.js?v=20261204-privacy"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
     <title>VLERA Luxury Home – Enë kuzhine, sete darke dhe dekor shtëpie</title>
-    <link rel="stylesheet" href="./assets/css/style.css?v=20261204-analytics" />
+    <link rel="stylesheet" href="./assets/css/style.css?v=20261204-privacy" />
   </head>
   <body>
     <header class="header">
@@ -280,13 +280,12 @@
                 >Nis navigimin</a
               >
             </div>
-            <div class="map-frame-wrap">
-              <iframe
-                title="Vlera Home Location"
-                src="https://www.google.com/maps?q=Vlera+Home%2C+Kemal+Sejfula+Street+nr%3A27%2C+Skopje+1000%2C+North+Macedonia&output=embed"
-                loading="lazy"
-                referrerpolicy="no-referrer-when-downgrade"
-              ></iframe>
+            <div class="map-frame-wrap map-click" data-map-src="https://www.google.com/maps?q=Vlera+Home%2C+Kemal+Sejfula+Street+nr%3A27%2C+Skopje+1000%2C+North+Macedonia&output=embed" data-map-title="Vlera Home Location">
+              <button type="button" class="map-load-btn" data-map-load>
+                <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>
+                <span class="map-load-title" id="i18n-map-load">Shfaq hartën</span>
+                <span class="map-load-note" id="i18n-map-load-note">Harta ngarkohet nga Google Maps</span>
+              </button>
             </div>
           </div>
         </div>
@@ -393,11 +392,11 @@
         </div>
       </div>
       <div class="footer-bottom">
-        &copy; <span data-year></span> VLERA Luxury Home
+        &copy; <span data-year></span> VLERA Luxury Home · <a href="privacy.html" class="footer-privacy">Politika e privatësisë</a>
       </div>
     </footer>
 
-    <script src="./assets/js/main.js?v=20261204-analytics"></script>
+    <script src="./assets/js/main.js?v=20261204-privacy"></script>
   </body>
 </html>
 

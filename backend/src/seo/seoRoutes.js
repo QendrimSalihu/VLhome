@@ -258,7 +258,7 @@ async function sitemap(_req, res) {
   const add = (fn, lastmod, extra = "") => {
     for (const l of LANGS) urls.push(`<url><loc>${xml(fn(l))}</loc><lastmod>${lastmod}</lastmod>${alt(fn)}${extra}</url>`);
   };
-  for (const page of ["/", "/shop.html", "/offers.html", "/categories.html", "/about.html", "/contact.html"]) {
+  for (const page of ["/", "/shop.html", "/offers.html", "/categories.html", "/about.html", "/contact.html", "/privacy.html"]) {
     add((l) => `${SITE}${withLang(page, l)}`, skopjeToday());
   }
   for (const c of cats) add((l) => `${SITE}${withLang(`/shop.html?category=${encodeURIComponent(c.name)}`, l)}`, day(c.updated));
