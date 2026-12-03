@@ -557,3 +557,6 @@ body.dsc-bar-open .admin-main { padding-bottom: 170px; }
 }
 .dsc-popup-status { margin: -4px 0 14px; padding: 10px 14px; border-radius: 12px; background: #fdf3f1; border: 1px solid #f1d2cc; color: #7c2a22; font-size: 13.5px; }
 .dsc-popup-status.is-on { background: #eef8f3; border-color: #bfe3d1; color: #14523f; }
+
+/* unit price next to each ordered product (price the customer ordered at) */
+.order-item-price{white-space:nowrap;color:#1f5e4f;font-weight:700}

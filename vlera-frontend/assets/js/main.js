@@ -2555,7 +2555,7 @@ function renderAdminOrders() {
           const totalPieces = items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
           const productsText = items.length
             ? `<div class="order-products-list">${items
-                .map((item) => `<div>${escapeHtml(item.product_title || "Produkt")} x${Number(item.quantity) || 1}</div>`)
+                .map((item) => `<div>${escapeHtml(item.product_title || "Produkt")} x${Number(item.quantity) || 1}${Number(item.price) > 0 ? ` <b class="order-item-price">· ${money(Number(item.price))}</b>` : ""}</div>`)
                 .join("")}</div>`
             : "-";
           const photosHtml = items.length
