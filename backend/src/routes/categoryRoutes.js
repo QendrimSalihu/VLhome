@@ -8,7 +8,7 @@ const router = Router();
 
 const categoryCachePrefixes = ["/api/categories", "/api/products"];
 
-router.get("/", cacheGet({ ttlSeconds: 600 }), asyncHandler(categoryController.list));
+router.get("/", cacheGet({ ttlSeconds: 600, cacheControl: "public, max-age=120", cdnSeconds: 120 }), asyncHandler(categoryController.list));
 router.post("/", requireAdminAuth, asyncHandler(withCacheInvalidation(categoryController.create, categoryCachePrefixes)));
 router.put("/:id", requireAdminAuth, asyncHandler(withCacheInvalidation(categoryController.update, categoryCachePrefixes)));
 router.delete("/:id", requireAdminAuth, asyncHandler(withCacheInvalidation(categoryController.remove, categoryCachePrefixes)));

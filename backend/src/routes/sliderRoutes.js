@@ -6,7 +6,7 @@ import { cacheGet, withCacheInvalidation } from "../middleware/responseCache.js"
 
 const router = Router();
 
-router.get("/", cacheGet({ ttlSeconds: 300 }), asyncHandler(sliderController.list));
+router.get("/", cacheGet({ ttlSeconds: 300, cacheControl: "public, max-age=60", cdnSeconds: 60 }), asyncHandler(sliderController.list));
 router.post("/", requireAdminAuth, asyncHandler(withCacheInvalidation(sliderController.create, ["/api/slides"])));
 router.delete("/:id", requireAdminAuth, asyncHandler(withCacheInvalidation(sliderController.remove, ["/api/slides"])));
 

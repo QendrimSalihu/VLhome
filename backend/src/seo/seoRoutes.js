@@ -13,6 +13,14 @@ import { skopjeToday } from "../repositories/discountRepository.js";
   Macedonian is the default language (no ?lang); Albanian and English are ?lang=sq / ?lang=en.
 */
 
+// Product pages are the shop page itself (same scripts as the static pages on Vercel): the API security
+// policy that helmet adds for JSON responses does not apply to them.
+function htmlPage(res) {
+  res.removeHeader("Content-Security-Policy");
+  res.removeHeader("Cross-Origin-Embedder-Policy");
+  return res.type("html");
+}
+
 export const SITE = (process.env.PUBLIC_SITE_URL || "https://www.vlerahome.com").replace(/\/+$/, "");
 const LANGS = ["mk", "sq", "en"];
 const DEFAULT_LANG = "mk";
@@ -117,7 +125,7 @@ async function renderProduct(req, res) {
   if (!p || Number(p.is_active ?? 1) !== 1) {
     const html = await template("404.html").catch(() => "<!DOCTYPE html><title>404</title><h1>404</h1>");
     res.status(404).set("Cache-Control", "public, max-age=60, s-maxage=300");
-    return res.type("html").send(html.replace("<head>", `<head>\n  <base href="/">\n  <meta name="robots" content="noindex">`));
+    return htmlPage(res).send(html.replace("<head>", `<head>\n  <base href="/">\n  <meta name="robots" content="noindex">`));
   }
   // old or wrong slug -> one permanent address per product and language
   const wanted = productPath(p);
@@ -230,7 +238,7 @@ ${images.slice(0, 4).map((src) => `  <meta property="og:image" content="${esc(sr
   }
   res.set("Cache-Control", "public, max-age=0, s-maxage=600, stale-while-revalidate=86400");
   res.set("Content-Language", lang);
-  return res.type("html").send(html);
+  return htmlPage(res).send(html);
 }
 
 // ---------------- sitemap ----------------

@@ -10,6 +10,7 @@ const loginRateLimit = createRateLimiter({
   keyPrefix: "admin-login",
   windowMs: 15 * 60 * 1000,
   max: 8,
+  hopMax: 40,
   message: "Shume tentativa login. Provo perseri pas 15 minutash."
 });
 

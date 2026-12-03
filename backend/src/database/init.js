@@ -7,6 +7,8 @@ export async function initDatabase() {
   const freshDatabase = !(await db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'products'"));
   await db.exec("PRAGMA foreign_keys = ON");
   await db.exec("PRAGMA journal_mode = WAL");
+  await db.exec("PRAGMA busy_timeout = 5000");
+  await db.exec("PRAGMA synchronous = NORMAL");
 
   await db.exec(`
     CREATE TABLE IF NOT EXISTS categories (

@@ -8,7 +8,7 @@ const API_ORIGIN = IS_LOCAL_NETWORK
   ? `http://${IS_LOCALHOST || IS_FILE_PROTOCOL ? "localhost" : HOSTNAME}:4000`
   : window.location.origin;
 const PROD_UPLOADS_ORIGIN = "https://vlhome.onrender.com";
-const UPLOADS_ORIGIN = IS_LOCAL_NETWORK ? API_ORIGIN : PROD_UPLOADS_ORIGIN;
+const UPLOADS_ORIGIN = IS_LOCAL_NETWORK ? API_ORIGIN : window.location.origin; // edge-cached copy of ${PROD_UPLOADS_ORIGIN}
 const API_BASE = `${API_ORIGIN}/api`;
 const CART_KEY = "vlera_cart_tmp";
 const CART_BACKUP_KEY = "vlera_cart_tmp_backup";
@@ -1136,7 +1136,9 @@ function bindWhatsAppCaptureLinks() {
 }
 
 async function api(path, options = {}, retried = false) {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const method = String(options.method || "GET").toUpperCase();
+  const fresh = isAdminPage() && method === "GET" ? `${path.includes("?") ? "&" : "?"}_fresh=${Date.now()}` : "";
+  const response = await fetch(`${API_BASE}${path}${fresh}`, {
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
