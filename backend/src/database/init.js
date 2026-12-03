@@ -1,5 +1,6 @@
 import { getDb } from "./connection.js";
 import { migrateCurrencyToMkd } from "./currencyMigration.js";
+import { applyTranslationSeed } from "./translationSeed.js";
 
 export async function initDatabase() {
   const db = await getDb();
@@ -448,6 +449,7 @@ export async function initDatabase() {
   `);
 
   await migrateCurrencyToMkd(db, { freshDatabase });
+  await applyTranslationSeed(db);
 }
 
 if (process.argv[1] && process.argv[1].endsWith("init.js")) {

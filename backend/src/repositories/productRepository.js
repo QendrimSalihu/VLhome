@@ -57,9 +57,9 @@ export const productRepository = {
       where.push("COALESCE(p.is_active, 1) = 1");
     }
     if (q) {
-      where.push("(p.title LIKE ? OR p.title_mk LIKE ? OR c.name LIKE ? OR c.name_mk LIKE ?)");
+      where.push("(p.title LIKE ? OR p.title_mk LIKE ? OR p.title_en LIKE ? OR c.name LIKE ? OR c.name_mk LIKE ? OR c.name_en LIKE ?)");
       const like = `%${q}%`;
-      params.push(like, like, like, like);
+      params.push(like, like, like, like, like, like);
     }
     if (category) {
       where.push("c.name = ?");
@@ -105,7 +105,7 @@ export const productRepository = {
     );
 
     const rows = await db.all(
-      `SELECT p.*, c.name as category_name, c.name_mk as category_name_mk
+      `SELECT p.*, c.name as category_name, c.name_mk as category_name_mk, c.name_en as category_name_en
        FROM products p
        JOIN categories c ON c.id = p.category_id
        ${whereSql}
@@ -128,7 +128,7 @@ export const productRepository = {
   async getById(id) {
     const db = await getDb();
     const row = await db.get(
-      `SELECT p.*, c.name as category_name, c.name_mk as category_name_mk
+      `SELECT p.*, c.name as category_name, c.name_mk as category_name_mk, c.name_en as category_name_en
        FROM products p
        JOIN categories c ON c.id = p.category_id
        WHERE p.id = ?`,

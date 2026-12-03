@@ -3859,3 +3859,23 @@ html.wb-lock,html.wb-lock body{overflow:hidden}
 
 /* Product descriptions keep their line breaks (one fact per line). */
 #product-description{white-space:pre-line}
+
+/* Language switcher (assets/js/i18n.js): МК | SQ | EN */
+.lang-switcher{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);flex-shrink:0}
+.lang-switcher__btn{appearance:none;border:0;background:transparent;color:rgba(255,255,255,.82);font:700 12px/1 "Manrope",system-ui,sans-serif;letter-spacing:.04em;padding:7px 9px;border-radius:999px;cursor:pointer;min-width:34px;transition:background .15s,color .15s}
+.lang-switcher__btn:hover{color:#fff;background:rgba(255,255,255,.12)}
+.lang-switcher__btn.is-active{background:#d8b36a;color:#10392f}
+.lang-switcher__btn:focus-visible{outline:2px solid #d8b36a;outline-offset:2px}
+.lang-switcher--mobile{margin-left:auto;margin-right:12px}
+@media (max-width: 760px){.lang-switcher--header{display:none}}
+/* Longer Macedonian / English menu words: keep the desktop header on one line */
+.nav a{white-space:nowrap}
+html[data-lang="mk"] .nav,html[data-lang="en"] .nav{gap:16px;letter-spacing:.05em}
+@media (min-width: 761px) and (max-width: 1360px){
+  html[data-lang="mk"] .header-track-shortcut .track-shortcut-text{display:none}
+  .lang-switcher__btn{padding:6px 7px;min-width:30px;font-size:11px}
+}
+@media (max-width: 760px){
+  html[data-lang="mk"] .shop-filters::before{content:"Изберете категорија"}
+  html[data-lang="en"] .shop-filters::before{content:"Choose a category"}
+}

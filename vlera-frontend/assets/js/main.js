@@ -206,23 +206,41 @@ function getLang() {
   return "sq";
 }
 
-// Product and category names in the shop language. Macedonian texts (title_mk, name_mk) are used once the
-// site runs in Macedonian; until then, and whenever a Macedonian text is missing, the Albanian one is shown.
+// Shop language chosen by the customer (mk default, sq, en), see assets/js/i18n.js. The page scripts below
+// still write Albanian texts (getLang() stays "sq"); i18n.js translates them as they appear.
+function uiLang() {
+  return window.VleraI18n?.lang?.() || "sq";
+}
+
+// Database texts in the shop language: field_mk / field_en, falling back to the Albanian field.
+function pickLang(obj, field) {
+  const lang = uiLang();
+  if (lang !== "sq") {
+    const value = String(obj?.[`${field}_${lang}`] || "").trim();
+    if (value) return value;
+  }
+  return String(obj?.[field] || "");
+}
+
 function productTitle(product) {
-  return (getLang() === "mk" && String(product?.title_mk || "").trim()) || String(product?.title || "");
+  return pickLang(product, "title");
+}
+
+function productDescription(product) {
+  return pickLang(product, "description");
 }
 
 function categoryLabel(category) {
-  return (getLang() === "mk" && String(category?.name_mk || "").trim()) || String(category?.name || "");
+  return pickLang(category, "name");
 }
 
 function productCategoryLabel(product) {
-  return (getLang() === "mk" && String(product?.category_name_mk || "").trim()) || String(product?.category_name || "");
+  return pickLang(product, "category_name");
 }
 
 function setLang(lang) {
   localStorage.removeItem(LANG_KEY);
-  document.documentElement.lang = "sq";
+  document.documentElement.lang = uiLang();
 }
 
 function t(key) {
@@ -580,7 +598,7 @@ function applyI18n() {
 
 
 function currencyLabel() {
-  const lang = getLang();
+  const lang = uiLang();
   return lang === "mk" ? "\u0434\u0435\u043d" : lang === "en" ? "MKD" : "den";
 }
 
@@ -1415,7 +1433,7 @@ function renderCartDrawer() {
   root.querySelector("#cart-drawer-items").innerHTML = cart.length
     ? cart.map((item) => {
         const id = Number(item.id) || 0;
-        const title = escapeHtml(item.title || "Produkt");
+        const title = escapeHtml(productTitle(item) || "Produkt");
         const image = escapeHtml(toImageUrl(item.image) || PLACEHOLDER_PRODUCT);
         const qty = Math.max(1, Number(item.qty || 1));
         const stock = Number(item.stock_qty);
@@ -1624,7 +1642,9 @@ function productCard(product) {
           <button class="wish-btn ${isWish(productId) ? "active" : ""}" data-wish data-id="${productId}" aria-label="Wishlist">${isWish(productId) ? "&#9829;" : "&#9825;"}</button>
           <button class="small-btn primary" data-add-cart ${disabledAttr}
             data-id="${productId}"
-            data-title="${safeTitle}"
+            data-title="${escapeHtml(product.title || "")}"
+            data-title-mk="${escapeHtml(product.title_mk || "")}"
+            data-title-en="${escapeHtml(product.title_en || "")}"
             data-price="${safePrice}"
             data-image="${safeImage}"
             data-stock-qty="${safeStockQty}">
@@ -1633,7 +1653,9 @@ function productCard(product) {
           </button>
           <button class="small-btn buy-now-btn" data-buy-now ${disabledAttr}
             data-id="${productId}"
-            data-title="${safeTitle}"
+            data-title="${escapeHtml(product.title || "")}"
+            data-title-mk="${escapeHtml(product.title_mk || "")}"
+            data-title-en="${escapeHtml(product.title_en || "")}"
             data-price="${safePrice}"
             data-image="${safeImage}"
             data-stock-qty="${safeStockQty}">
@@ -1687,6 +1709,8 @@ function bindAddButtons() {
       addToCart({
         id: Number(btn.dataset.id),
         title: btn.dataset.title,
+        title_mk: btn.dataset.titleMk || "",
+        title_en: btn.dataset.titleEn || "",
         price: Number(btn.dataset.price),
         image: btn.dataset.image || PLACEHOLDER_PRODUCT,
         stock_qty: Number(btn.dataset.stockQty || 0)
@@ -1703,6 +1727,8 @@ function bindAddButtons() {
       const product = {
         id: Number(btn.dataset.id),
         title: btn.dataset.title,
+        title_mk: btn.dataset.titleMk || "",
+        title_en: btn.dataset.titleEn || "",
         price: Number(btn.dataset.price),
         image: btn.dataset.image || PLACEHOLDER_PRODUCT,
         stock_qty: Number(btn.dataset.stockQty || 0)
@@ -2183,7 +2209,7 @@ function renderProductDetails() {
   const catEl = document.querySelector("#product-category");
   if (catEl) catEl.textContent = productCategoryLabel(product) || (getLang() === "mk" ? "Bez kategorija" : "Pa kategori");
   const descEl = document.querySelector("#product-description");
-  if (descEl) descEl.textContent = product.description || (getLang() === "mk" ? "Produkt premium per kuzhine dhe dekor." : "Produkt premium per kuzhine dhe dekor.");
+  if (descEl) descEl.textContent = productDescription(product) || (getLang() === "mk" ? "Produkt premium per kuzhine dhe dekor." : "Produkt premium per kuzhine dhe dekor.");
   const setPersonsEl = document.querySelector("#product-set-persons");
   if (setPersonsEl) {
     const setPersons = Number(product.set_persons ?? product.seti_persona ?? 0);
@@ -2201,6 +2227,8 @@ function renderProductDetails() {
     const stockQty = Number(product.stock_qty ?? 999);
     addBtn.dataset.id = String(product.id);
     addBtn.dataset.title = product.title;
+    addBtn.dataset.titleMk = product.title_mk || "";
+    addBtn.dataset.titleEn = product.title_en || "";
     addBtn.dataset.price = String(price);
     addBtn.dataset.image = allImages[0] || PLACEHOLDER_PRODUCT;
     addBtn.dataset.stockQty = String(stockQty);
@@ -2239,7 +2267,7 @@ function renderCartBlocks() {
         ? `<div class="badge" style="margin-top:6px">Stoku: ${Number.isFinite(stockQty) ? Math.max(0, stockQty) : "-"} cope</div>`
         : "";
       const safeImage = escapeHtml(toImageUrl(item.image) || PLACEHOLDER_PRODUCT);
-      const safeTitle = escapeHtml(item.title || "");
+      const safeTitle = escapeHtml(productTitle(item));
       const safeId = Number(item.id) || 0;
       const safeQty = Math.max(1, Number(item.qty || 1));
       const isSelected = item.selected !== false;
@@ -2982,7 +3010,7 @@ function bootSearchForms() {
 
       const categoryItems = categories
         .slice(0, 3)
-        .map((c) => `<div class="search-suggest-cat" data-search-go="shop.html?category=${encodeURIComponent(c.name)}">${mk ? "Kategori" : "Kategori"}: <strong>${escapeHtml(c.name)}</strong></div>`)
+        .map((c) => `<div class="search-suggest-cat" data-search-go="shop.html?category=${encodeURIComponent(c.name)}">${mk ? "Kategori" : "Kategori"}: <strong>${escapeHtml(categoryLabel(c))}</strong></div>`)
         .join("");
 
       const hasData = productItems || categoryItems;
@@ -3003,7 +3031,7 @@ function bootSearchForms() {
         if (currentRequest !== requestId) return;
         const products = data.items || [];
         const lower = q.toLowerCase();
-        const categories = state.categories.filter((c) => (c.name || "").toLowerCase().includes(lower));
+        const categories = state.categories.filter((c) => [c.name, c.name_mk, c.name_en].some((n) => String(n || "").toLowerCase().includes(lower)));
         renderSuggest(q, products, categories);
         openSuggest();
       } catch {
@@ -3103,6 +3131,7 @@ function initMobileHamburgerMenu() {
         <span>${mk ? "Navigacija do prodavnicata" : "Navigimi te dyqani"}</span><span class="mobile-nav-link-arrow" aria-hidden="true">&rsaquo;</span>
       </a>
     `;
+    window.VleraI18n?.mountMobile?.(drawer.querySelector(".mobile-nav-head"));
     drawer.querySelector(".mobile-nav-close")?.addEventListener("click", closeMenu);
     drawer.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeMenu));
   };
