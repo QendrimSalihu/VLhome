@@ -1,0 +1,11 @@
+# VLERA Luxury Home
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /cart.html
+Disallow: /checkout.html
+Disallow: /order-success.html
+Disallow: /track-order.html
+Disallow: /wishlist.html
+
+Sitemap: https://www.vlerahome.com/sitemap.xml

@@ -1,3 +1,5 @@
+import { setAdminSessionsValidAfter } from "./utils/adminToken.js";
+import { getDb as getDbForSessions } from "./database/connection.js";
 import { discountRepository } from "./repositories/discountRepository.js";
 import { invalidateCacheByPrefix } from "./middleware/responseCache.js";
 import app from "./app.js";
@@ -63,6 +65,14 @@ async function start() {
     }
   } catch (error) {
     console.warn("Image-path repair skipped due to error:", error?.message || error);
+  }
+
+  try {
+    const db = await getDbForSessions();
+    const row = await db.get("SELECT value FROM app_settings WHERE key = 'admin_sessions_valid_after'");
+    setAdminSessionsValidAfter(Number(row?.value || 0));
+  } catch (error) {
+    console.warn("Admin session check skipped:", error?.message || error);
   }
 
   startDailyBackupScheduler({ keepDays: 30 });

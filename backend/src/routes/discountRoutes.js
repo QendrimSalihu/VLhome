@@ -22,4 +22,5 @@ adminDiscountRoutes.delete("/:id", write(discountController.clear));
 
 // Public: /api/promotions (pop-up on the shop)
 export const promotionRoutes = Router();
-promotionRoutes.get("/", cacheGet({ ttlSeconds: 120 }), asyncHandler(discountController.publicPromotions));
+// the browser must ask every time (cacheControl no-cache): switching the pop-up off takes effect at once
+promotionRoutes.get("/", cacheGet({ ttlSeconds: 120, cacheControl: "no-cache, max-age=0" }), asyncHandler(discountController.publicPromotions));

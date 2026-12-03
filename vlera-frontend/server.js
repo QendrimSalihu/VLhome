@@ -42,6 +42,20 @@ function sendFile(res, filePath) {
 http
   .createServer((req, res) => {
     const parsed = url.parse(req.url || "/");
+    // SEO_PROXY: /p/..., /sitemap.xml, /feeds/... are rendered by the backend (vercel.json does this in production)
+    const seo = (parsed.pathname || "").match(/^\/(p\/.+|sitemap\.xml|feeds\/.+)$/);
+    if (seo) {
+      const target = seo[1].startsWith("p/") ? `/seo/product/${seo[1].slice(2)}` : `/seo/${seo[1]}`;
+      const upstream = http.request({ host: "localhost", port: Number(process.env.API_PORT || 4000), path: target + (parsed.search || ""), method: "GET" }, (r) => {
+        const headers = { ...r.headers };
+        if (headers.location && headers.location.startsWith("/p/")) headers.location = headers.location;
+        res.writeHead(r.statusCode || 502, headers);
+        r.pipe(res);
+      });
+      upstream.on("error", () => { res.writeHead(502); res.end("backend offline"); });
+      upstream.end();
+      return;
+    }
     let reqPath = decodeURIComponent(parsed.pathname || "/");
     if (reqPath === "/") reqPath = "/index.html";
     const normalized = path.normalize(reqPath).replace(/^(\.\.[\\/])+/, "");

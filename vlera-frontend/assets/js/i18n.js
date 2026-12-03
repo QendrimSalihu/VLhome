@@ -68,6 +68,13 @@
     "Informacione": ["Информации", "Information"],
     "Shiko te gjitha rezultatet": ["Погледни ги сите резултати", "See all results"],
     "Kategori:": ["Категорија:", "Category:"],
+    "VLERA Luxury Home – dyqan online për enë kuzhine, sete darke, gota, filxhana dhe dekor shtëpie në Maqedoni. Pagesa në dorëzim, dërgesë e shpejtë në gjithë vendin.": ["VLERA Luxury Home – онлајн продавница за кујнски садови, сетови за ручек, чаши, шолји и декор за домот во Македонија. Плаќање при достава, брза достава низ цела земја.","VLERA Luxury Home – online store for cookware, dinner sets, glasses, cups and home decor in North Macedonia. Cash on delivery and fast nationwide shipping."],
+    "VLERA Luxury Home – Enë kuzhine, sete darke dhe dekor shtëpie": ["VLERA Luxury Home – Кујнски садови, сетови за ручек и декор за домот","VLERA Luxury Home – Cookware, dinner sets and home decor"],
+    "Shiko të gjitha produktet e VLERA Luxury Home: kuzhinë, tavolinë, dekor, organizim dhe pastrim – me çmime në denarë dhe pagesë në dorëzim.": ["Сите производи на VLERA Luxury Home: кујна, трпеза, декор, организација и чистење – цени во денари и плаќање при достава.","All VLERA Luxury Home products: kitchen, table, decor, storage and cleaning – prices in MKD, cash on delivery."],
+    "Ofertat dhe zbritjet aktuale të VLERA Luxury Home – produkte shtëpie me çmime të ulura për kohë të kufizuar.": ["Актуелни понуди и попусти на VLERA Luxury Home – производи за домот по намалени цени за ограничено време.","Current offers and discounts at VLERA Luxury Home – home products at reduced prices for a limited time."],
+    "Të gjitha kategoritë e VLERA Luxury Home: enë kuzhine, gota, pjata, dekor, organizim, banjo, kopsht dhe më shumë.": ["Сите категории на VLERA Luxury Home: кујнски садови, чаши, чинии, декор, организација, бања, градина и повеќе.","All VLERA Luxury Home categories: cookware, glasses, plates, decor, storage, bathroom, garden and more."],
+    "Njihuni me VLERA Luxury Home – brand për shtëpi me stil, cilësi dhe shërbim premium në Maqedoni.": ["Запознајте ја VLERA Luxury Home – бренд за дом со стил, квалитет и премиум услуга во Македонија.","Meet VLERA Luxury Home – a home brand for style, quality and premium service in North Macedonia."],
+    "Kontaktoni VLERA Luxury Home përmes WhatsApp, Instagram ose email – ju përgjigjemi shpejt.": ["Контактирајте ја VLERA Luxury Home преку WhatsApp, Instagram или е-пошта – брзо одговараме.","Contact VLERA Luxury Home via WhatsApp, Instagram or email – we reply quickly."],
     "Slider": ["Слајдер", "Slider"],
     "Kategorite majtas": ["Категории лево", "Categories left"],
     "Kategorite djathtas": ["Категории десно", "Categories right"],
@@ -369,6 +376,15 @@
 
   function translateElementAttrs(el) {
     if (el.closest && el.closest("[data-no-i18n]")) return;
+    if (el.tagName === "META") {
+      var key = el.getAttribute("name") || el.getAttribute("property") || "";
+      if (/^(description|og:title|og:description)$/.test(key)) {
+        var c = el.getAttribute("content");
+        var tc = translate(c);
+        if (tc !== undefined && tc !== c) el.setAttribute("content", tc);
+      }
+      return;
+    }
     for (var i = 0; i < ATTRS.length; i++) {
       var a = ATTRS[i];
       if (!el.hasAttribute(a)) continue;

@@ -1,6 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="760" viewBox="0 0 600 760">
-  <rect width="600" height="760" fill="#f5f0e6"/>
-  <rect x="22" y="22" width="556" height="716" rx="14" fill="#e8d5b0" opacity="0.45"/>
-  <text x="300" y="360" text-anchor="middle" fill="#1a3a32" font-size="34" font-family="Georgia, serif">Product Image</text>
-  <text x="300" y="402" text-anchor="middle" fill="#254d41" font-size="18" font-family="Arial, sans-serif">Ngarko nga Admin</text>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f2e8"/>
+      <stop offset="1" stop-color="#ece3d2"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="760" fill="url(#g)"/>
+  <g transform="translate(300 380)" fill="none" stroke="#c6a86b" stroke-opacity=".55">
+    <circle r="46" stroke-width="1.5"/>
+    <path d="M-18 -16 L0 20 L18 -16" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

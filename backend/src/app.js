@@ -26,6 +26,7 @@ import { createRateLimiter } from "./middleware/rateLimit.js";
 import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { adminDiscountRoutes, promotionRoutes } from "./routes/discountRoutes.js";
+import seoRoutes from "./seo/seoRoutes.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -113,6 +114,8 @@ app.use(
 // Resized WebP variants of uploads for product grids (falls back to /uploads/<file>).
 app.use("/media", mediaRoutes);
 
+// search engines + ad platforms (reached through www.vlerahome.com rewrites, see /vercel.json)
+app.use("/seo", seoRoutes);
 app.use("/api/health", healthRoutes);
 app.get("/api/order-tracking", trackingRateLimit, asyncHandler(orderController.trackPublic));
 app.use("/api/categories", categoryRoutes);

@@ -17,6 +17,7 @@ router.get("/", requireAdminAuth, asyncHandler(orderController.list));
 router.get("/:id", requireAdminAuth, asyncHandler(orderController.get));
 router.post("/", createOrderRateLimit, asyncHandler(orderController.create));
 router.delete("/", requireAdminAuth, asyncHandler(orderController.removeAll));
+router.post("/bulk-status", requireAdminAuth, asyncHandler(orderController.bulkStatus));
 router.patch("/:id/status", requireAdminAuth, asyncHandler(orderController.updateStatus));
 router.delete("/:id", requireAdminAuth, asyncHandler(orderController.remove));
 

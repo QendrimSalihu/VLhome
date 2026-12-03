@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { env } from "../config/env.js";
-import { createAdminToken } from "../utils/adminToken.js";
+import { createAdminToken, setAdminSessionsValidAfter } from "../utils/adminToken.js";
+import { getDb } from "../database/connection.js";
+import { adminStatsRepository } from "../repositories/adminStatsRepository.js";
 import { ok } from "../utils/apiResponse.js";
 import { unauthorized } from "../utils/httpError.js";
 
@@ -49,7 +51,23 @@ export const adminController = {
     }, "Admin session active");
   },
 
+  async stats(_req, res) {
+    return ok(res, await adminStatsRepository.dashboard());
+  },
+
   async logout(req, res) {
+    // end every admin session issued until now (a stolen or forgotten cookie stops working too)
+    const now = Date.now();
+    setAdminSessionsValidAfter(now);
+    try {
+      const db = await getDb();
+      await db.run(
+        "INSERT INTO app_settings (key, value) VALUES ('admin_sessions_valid_after', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [String(now)]
+      );
+    } catch (error) {
+      console.warn("Could not store admin logout time:", error?.message || error);
+    }
     const cookieOptions = buildAdminCookieOptions(req);
     res.clearCookie(env.adminCookieName, {
       ...cookieOptions

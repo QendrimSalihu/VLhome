@@ -31,7 +31,12 @@ const schema = z.object({
     }, z.union([z.number().min(0).max(5), z.null()]))
     .optional()
     .default(null),
-  is_active: z.coerce.number().int().min(0).max(1).optional().default(1)
+  is_active: z.coerce.number().int().min(0).max(1).optional().default(1),
+  // translations: undefined = keep what is stored
+  title_mk: z.string().trim().max(200).optional(),
+  title_en: z.string().trim().max(200).optional(),
+  description_mk: z.string().max(5000).optional(),
+  description_en: z.string().max(5000).optional()
 });
 
 export const productController = {

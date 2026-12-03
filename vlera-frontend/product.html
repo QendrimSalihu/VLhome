@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="sq">
 <head>
-  <script src="./assets/js/i18n.js?v=20261203-discounts"></script>
+  <script src="./assets/js/i18n.js?v=20261204-seo"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <title>Produkti | VLERA</title>
-  <link rel="stylesheet" href="./assets/css/style.css?v=20261203-discounts">
+  <link rel="stylesheet" href="./assets/css/style.css?v=20261204-seo">
 </head>
 <body>
   <div class="topbar" id="i18n-product-topbar">Detajet e produktit</div>
@@ -27,11 +27,11 @@
     </div>
   </header>
 
-  <main class="container" id="product-view">
+  <main class="container product-loading" id="product-view" aria-busy="true">
     <section class="page-head"><h1 id="product-title">Produkti</h1></section>
     <section class="split">
       <div class="panel">
-        <img id="product-image" class="product-detail-image" src="./assets/placeholders/product.svg" alt="Produkt" loading="eager" decoding="async" fetchpriority="high" width="900" height="900">
+        <img id="product-image" class="product-detail-image is-pending" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" loading="eager" decoding="async" fetchpriority="high" width="900" height="900">
         <div id="product-gallery" class="product-gallery-thumbs"></div>
       </div>
       <div class="panel">
@@ -56,7 +56,7 @@
     </section>
   </main>
   <footer class="footer"><div class="container footer-bottom">&copy; <span data-year></span> VLERA Luxury Home</div></footer>
-  <script src="./assets/js/main.js?v=20261203-discounts"></script>
+  <script src="./assets/js/main.js?v=20261204-seo"></script>
   <script>
     (() => {
       // Own scope: main.js already defines a global t() (translations), so a top-level "const t" crashed this script.

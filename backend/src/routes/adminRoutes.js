@@ -15,6 +15,7 @@ const loginRateLimit = createRateLimiter({
 
 router.post("/login", loginRateLimit, asyncHandler(adminController.login));
 router.get("/session", requireAdminAuth, asyncHandler(adminController.session));
+router.get("/stats", requireAdminAuth, asyncHandler(adminController.stats));
 router.post("/logout", asyncHandler(adminController.logout));
 
 export default router;

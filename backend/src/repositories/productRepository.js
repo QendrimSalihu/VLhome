@@ -139,8 +139,8 @@ export const productRepository = {
   async create(payload) {
     const db = await getDb();
     const result = await db.run(
-      `INSERT INTO products (category_id, title, price, discount_price, rating_value, description, image_path, gallery_paths, is_new_arrival, is_best_seller, sold_count, stock_qty, set_persons, is_active, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+      `INSERT INTO products (category_id, title, price, discount_price, rating_value, description, image_path, gallery_paths, is_new_arrival, is_best_seller, sold_count, stock_qty, set_persons, is_active, title_mk, title_en, description_mk, description_en, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
       [
         payload.category_id,
         payload.title,
@@ -155,7 +155,11 @@ export const productRepository = {
         payload.sold_count,
         payload.stock_qty,
         payload.set_persons,
-        payload.is_active
+        payload.is_active,
+        payload.title_mk || "",
+        payload.title_en || "",
+        payload.description_mk || "",
+        payload.description_en || ""
       ]
     );
     return this.getById(result.lastID);
@@ -164,7 +168,9 @@ export const productRepository = {
     const db = await getDb();
     await db.run(
       `UPDATE products
-       SET category_id = ?, title = ?, price = ?, discount_price = ?, rating_value = ?, description = ?, image_path = ?, gallery_paths = ?, is_new_arrival = ?, is_best_seller = ?, sold_count = ?, stock_qty = ?, set_persons = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
+       SET category_id = ?, title = ?, price = ?, discount_price = ?, rating_value = ?, description = ?, image_path = ?, gallery_paths = ?, is_new_arrival = ?, is_best_seller = ?, sold_count = ?, stock_qty = ?, set_persons = ?, is_active = ?,
+           title_mk = COALESCE(?, title_mk), title_en = COALESCE(?, title_en), description_mk = COALESCE(?, description_mk), description_en = COALESCE(?, description_en),
+           updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
       [
         payload.category_id,
@@ -181,6 +187,10 @@ export const productRepository = {
         payload.stock_qty,
         payload.set_persons,
         payload.is_active,
+        payload.title_mk ?? null,
+        payload.title_en ?? null,
+        payload.description_mk ?? null,
+        payload.description_en ?? null,
         id
       ]
     );

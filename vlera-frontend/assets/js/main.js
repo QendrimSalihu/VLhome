@@ -222,6 +222,28 @@ function pickLang(obj, field) {
   return String(obj?.[field] || "");
 }
 
+const SLUG_CYR = { а: "a", б: "b", в: "v", г: "g", д: "d", ѓ: "gj", е: "e", ж: "zh", з: "z", ѕ: "dz", и: "i", ј: "j", к: "k", л: "l", љ: "lj", м: "m", н: "n", њ: "nj", о: "o", п: "p", р: "r", с: "s", т: "t", ќ: "kj", у: "u", ф: "f", х: "h", ц: "c", ч: "ch", џ: "dj", ш: "sh", й: "j", я: "ja", ю: "ju", ы: "y", э: "e", ё: "e", ь: "", ъ: "" };
+function slugify(text) {
+  const s = String(text || "")
+    .toLowerCase()
+    .replace(/[\u0400-\u04FF]/g, (ch) => SLUG_CYR[ch] ?? "")
+    .replace(/ë/g, "e").replace(/ç/g, "c")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/, "");
+  return s || "produkt";
+}
+
+// /p/<id>/<slug>: the address search engines index (server-rendered, see seoRoutes.js); the language
+// stays in the visitor's own choice, so no ?lang here.
+function productHref(product) {
+  const id = Number(product?.id || product?.product_id || 0);
+  if (!id) return "#";
+  return `/p/${id}/${slugify(product?.title_mk || product?.title || product?.product_title || "")}`;
+}
+
 function productTitle(product) {
   return pickLang(product, "title");
 }
@@ -542,7 +564,7 @@ function applyI18n() {
   document.querySelectorAll(".lang-sq").forEach((el) => (el.style.display = getLang() === "sq" ? "" : "none"));
   document.querySelectorAll(".lang-mk").forEach((el) => (el.style.display = getLang() === "mk" ? "" : "none"));
 
-  const page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+  const page = currentPageFile();
   if (page === "shop.html") {
     setText(".topbar", mk ? "Prelistaj proizvodi" : "Shfleto produktet");
     setText(".page-head h1", mk ? "Prodavnica" : "Shop");
@@ -780,7 +802,7 @@ function clearAdminToken() {
 }
 
 function isAdminPage() {
-  const page = (window.location.pathname.split("/").pop() || "").toLowerCase();
+  const page = currentPageFile();
   return page === "admin.html" || !!document.querySelector(".admin-shell");
 }
 
@@ -979,8 +1001,16 @@ function ensureGmailDirectLinks() {
   });
 }
 
+// Page file of the current address: /p/<id>/<slug> is the product page; Vercel also serves /shop for shop.html.
+function currentPageFile() {
+  const path = window.location.pathname;
+  if (/^\/p\/\d+/.test(path)) return "product.html";
+  const last = (path.split("/").pop() || "index.html").toLowerCase();
+  return last.endsWith(".html") ? last : `${last}.html`;
+}
+
 function getPageSourceName() {
-  const file = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+  const file = currentPageFile();
   return file.replace(".html", "");
 }
 
@@ -1168,7 +1198,7 @@ function sendAnalyticsEvent(eventType, pagePath) {
 
 function bootSiteAnalytics() {
   if (isAdminPage()) return;
-  const page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+  const page = currentPageFile();
   if (page === "404.html" || !/^[a-z0-9-]+\.html$/.test(page)) return;
   const pagePath = `/${page}`;
   sendAnalyticsEvent("page_view", pagePath);
@@ -1623,13 +1653,13 @@ function productCard(product) {
   return `
     <article class="product-card">
       <div class="${mediaClass}">
-        <a class="product-media-link" href="product.html?id=${productId}">
+        <a class="product-media-link" href="${productHref(product)}">
           <img src="${safeImage}"${imageExtra} alt="${safeTitle}" loading="lazy" decoding="async" width="900" height="900" onerror="productImageFallback(this)">
         </a>
         ${mediaBadges}
       </div>
       <div class="meta">
-        <h3 class="product-title"><a class="product-title-link" href="product.html?id=${productId}">${safeTitle}</a></h3>
+        <h3 class="product-title"><a class="product-title-link" href="${productHref(product)}">${safeTitle}</a></h3>
         <div class="product-rating" aria-label="rating">${ratingStarsMarkup(ratingValue)}<span class="rating-value">${ratingLabel}</span></div>
         <div class="product-benefit">${safeBenefit}</div>
         <div class="product-trust-badges">
@@ -1885,7 +1915,7 @@ async function loadOffersProducts({ append = false } = {}) {
 async function loadProductDetailsData() {
   const titleEl = document.querySelector("#product-title");
   if (!titleEl) return;
-  const id = Number(new URLSearchParams(window.location.search).get("id"));
+  const id = Number(window.__VLERA_PRODUCT_ID__ || (window.location.pathname.match(/\/p\/(\d+)/) || [])[1] || new URLSearchParams(window.location.search).get("id"));
   if (!id) {
     state.productDetails = null;
     return;
@@ -2167,6 +2197,13 @@ function renderProductDetails() {
   if (!titleEl) return;
   const product = state.productDetails;
   if (!product) return;
+  // old product.html?id= addresses: tell search engines the permanent /p/<id>/<slug> address
+  if (!document.querySelector('link[rel="canonical"]')) {
+    const link = document.createElement("link");
+    link.rel = "canonical";
+    link.href = `${window.location.origin}${productHref(product)}`;
+    document.head.appendChild(link);
+  }
 
   const hasDiscount = Number(product.discount_price || 0) > 0 && Number(product.discount_price) < Number(product.price);
   const price = hasDiscount ? Number(product.discount_price) : Number(product.price);
@@ -2177,7 +2214,20 @@ function renderProductDetails() {
   const allImages = [toImageUrl(product.image_path) || PLACEHOLDER_PRODUCT, ...((product.gallery_paths || []).map((x) => toImageUrl(x)).filter(Boolean))]
     .filter(Boolean)
     .filter((src, index, arr) => arr.indexOf(src) === index);
-  if (img) img.src = allImages[0] || PLACEHOLDER_PRODUCT;
+  if (img) {
+    const done = () => img.classList.remove("is-pending");
+    img.addEventListener("load", done, { once: true });
+    img.addEventListener("error", () => { img.src = PLACEHOLDER_PRODUCT; done(); }, { once: true });
+    img.alt = productTitle(product);
+    if (img.getAttribute("src") !== (allImages[0] || PLACEHOLDER_PRODUCT)) {
+      if (!img.classList.contains("is-pending") && !img.complete) img.classList.add("is-pending");
+      img.src = allImages[0] || PLACEHOLDER_PRODUCT;
+    } else if (img.complete) {
+      done();
+    }
+  }
+  const view = document.querySelector("#product-view");
+  if (view) { view.classList.remove("product-loading"); view.removeAttribute("aria-busy"); }
   if (gallery) {
     const safeProductTitle = escapeHtml(productTitle(product));
     gallery.innerHTML = allImages
@@ -2996,7 +3046,7 @@ function bootSearchForms() {
           const hasDiscount = Number(p.discount_price || 0) > 0 && Number(p.discount_price) < Number(p.price);
           const price = hasDiscount ? Number(p.discount_price) : Number(p.price);
           return `
-            <div class="search-suggest-item" data-search-go="product.html?id=${p.id}">
+            <div class="search-suggest-item" data-search-go="${productHref(p)}">
               <img src="${toImageUrl(p.image_path) || PLACEHOLDER_PRODUCT}" alt="${escapeHtml(productTitle(p))}" loading="lazy" decoding="async" width="56" height="56">
               <div class="search-suggest-text">
                 <span class="search-suggest-title">${escapeHtml(productTitle(p))}</span>
@@ -3663,7 +3713,7 @@ async function bootOrderTracking() {
                   const title = escapeHtml(item?.product_title || "Produkt");
                   const qty = Number(item?.quantity || 1);
                   const productId = Number(item?.product_id || 0);
-                  const productLink = productId > 0 ? `product.html?id=${productId}` : "#";
+                  const productLink = productId > 0 ? productHref({ id: productId, title: item?.product_title }) : "#";
                   return `
                     <a class="track-order-product-item" href="${productLink}">
                       <img src="${img}" alt="${title}" loading="lazy" decoding="async" width="72" height="72">
@@ -5529,7 +5579,7 @@ function showPromoPopup(data, { preview = false, lang } = {}) {
             const ends = endsText(p.discount_ends_at);
             const name = productTitle(p);
             return `
-            <a class="pp-item" href="product.html?id=${Number(p.id)}" style="--i:${i}">
+            <a class="pp-item" href="${productHref(p)}" style="--i:${i}">
               <span class="pp-img"><img src="${escapeHtml(img.src)}" ${img.srcset ? `srcset="${escapeHtml(img.srcset)}" sizes="200px"` : ""} alt="${escapeHtml(name)}" loading="${i < 3 ? "eager" : "lazy"}"></span>
               <span class="pp-badge">-${pct}%</span>
               <span class="pp-name">${escapeHtml(name)}</span>
@@ -5607,7 +5657,7 @@ async function bootPromoPopup() {
   if (isAdminPage() || PROMO_SKIP_PAGES.has(getPageSourceName())) return;
   let data;
   try {
-    const res = await fetch(`${API_BASE}/promotions`, { credentials: "omit" });
+    const res = await fetch(`${API_BASE}/promotions`, { credentials: "omit", cache: "no-store" });
     const payload = await res.json();
     if (!res.ok || !payload?.success) return;
     data = payload.data;

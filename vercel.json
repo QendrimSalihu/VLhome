@@ -10,6 +10,22 @@
       "destination": "https://vlhome.onrender.com/uploads/$1"
     },
     {
+      "source": "/p/:id/:slug",
+      "destination": "https://vlhome.onrender.com/seo/product/:id/:slug"
+    },
+    {
+      "source": "/p/:id",
+      "destination": "https://vlhome.onrender.com/seo/product/:id"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://vlhome.onrender.com/seo/sitemap.xml"
+    },
+    {
+      "source": "/feeds/:path*",
+      "destination": "https://vlhome.onrender.com/seo/feeds/:path*"
+    },
+    {
       "source": "/",
       "destination": "/vlera-frontend/index.html"
     },

@@ -9,6 +9,12 @@ function base64UrlDecode(value) {
   return Buffer.from(value, "base64url").toString("utf8");
 }
 
+// Tokens issued before this moment are refused (set at logout, loaded from app_settings at start).
+let sessionsValidAfter = 0;
+export function setAdminSessionsValidAfter(ms) {
+  sessionsValidAfter = Number(ms) || 0;
+}
+
 function signPart(payloadPart) {
   return crypto.createHmac("sha256", env.adminTokenSecret).update(payloadPart).digest("base64url");
 }
@@ -18,6 +24,7 @@ export function createAdminToken({ email }) {
   const payload = {
     sub: "admin",
     email,
+    iat: Date.now(),
     exp: Date.now() + expiresInMs
   };
   const payloadPart = base64UrlEncode(JSON.stringify(payload));
@@ -42,6 +49,9 @@ export function verifyAdminToken(token) {
   try {
     const payload = JSON.parse(base64UrlDecode(payloadPart));
     if (!payload?.exp || Date.now() > Number(payload.exp)) {
+      return { valid: false };
+    }
+    if (sessionsValidAfter && Number(payload.iat || 0) < sessionsValidAfter) {
       return { valid: false };
     }
     return { valid: true, payload };

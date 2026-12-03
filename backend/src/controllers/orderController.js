@@ -69,6 +69,20 @@ export const orderController = {
     const payload = createSchema.parse(req.body);
     return created(res, await orderService.create(payload));
   },
+  async bulkStatus(req, res) {
+    const body = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(500) }).merge(statusSchema).parse(req.body || {});
+    let updated = 0;
+    const failed = [];
+    for (const id of [...new Set(body.ids)]) {
+      try {
+        await orderService.updateStatus(id, body.status);
+        updated += 1;
+      } catch (error) {
+        failed.push({ id, message: error?.message || "Gabim" });
+      }
+    }
+    return ok(res, { updated, failed }, "Statuset u perditesuan");
+  },
   async updateStatus(req, res) {
     const payload = statusSchema.parse(req.body);
     return ok(res, await orderService.updateStatus(Number(req.params.id), payload.status));
